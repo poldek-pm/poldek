@@ -183,6 +183,221 @@ testConflictUseAlternative() {
   try_install_a "a,c"
 }
 
+# a conflicts with z, which b brings in after a is checked
+testConflictWithPackageMarkedLater() {
+    build a -c z
+    build z
+    build b -r a -r z
+
+    try_install_package_should_fail "dir" "-uv --test" b
+    LC_ALL=C $POLDEK_INSTALL -uv --test b 2>&1 | grep -q "error: a-1-1 conflicts with z-1-1"
+    assertEquals "the conflict should be reported" "$?" "0"
+    try_install_package "dir" "-uv --test -Oconflicts=no" b "a,b,z"
+}
+
+# the same for an Obsoletes, also with obsoletes = no: rpm applies it
+# whatever the option says
+testObsoletesWithPackageMarkedLater() {
+    build a -o z
+    build z
+    build b -r a -r z
+
+    try_install_package_should_fail "dir" "-uv --test" b
+    LC_ALL=C $POLDEK_INSTALL -uv --test b 2>&1 | grep -q "error: a-1-1 conflicts with z-1-1"
+    assertEquals "the conflict should be reported" "$?" "0"
+    try_install_package_should_fail "dir" "-uv --test -Oobsoletes=no" b
+}
+
+# q, marked by then, conflicts with x1: x2 provides zfoo as well
+testProviderInConflictWithMarkedPackage() {
+    build q -c x1
+    build x1 -p zfoo
+    build x2 -p zfoo
+    build b -r q -r zfoo
+
+    try_install_package "dir" "-uv --test" b "b,q,x2"
+}
+
+# ...while an Obsoletes names a package, not what it provides: x1 stays
+testProviderNamedByObsoletesOfItsProvides() {
+    build q -o xcap
+    build x1 -p zfoo -p xcap
+    build x2 -p zfoo
+    build b -r q -r zfoo
+
+    try_install_package "dir" "-uv --test" b "b,q,x1"
+}
+
+# ...and an Obsoletes on a marked package counts, also with obsoletes = no:
+# rpm applies it whatever the option says
+testProviderObsoletesMarkedPackage() {
+    build a
+    build b -p foo -o a
+    build c -p foo
+    build x -r a -r foo
+
+    try_install_package "dir" "-uv --test" x "a,c,x"
+    try_install_package "dir" "-uv --test -Oobsoletes=no" x "a,c,x"
+}
+
+# a conflicts with zc < 2, which z-3-1 provides as installed z-1-1 does;
+# z-2-1 does not, so that one replaces z
+testConflictWithInstalledReplacementStillConflicts() {
+    msgn "Preparing repositories..."
+    build_installed z 1-1 -p "'zc = 1'"
+    build z 2-1
+    build z 3-1 -p "'zc = 1'"
+    build a 1-1 -c "'zc < 2'"
+
+    try_install a "a,z-2-1" "z"
+}
+
+# the same for a Conflicts of installed z-1-1 on a, which z-3-1 has too
+testConflictWithInstalledReplacementKeepsConflict() {
+    msgn "Preparing repositories..."
+    build_installed z 1-1 -c "'a < 5'"
+    build z 2-1
+    build z 3-1 -c "'a < 5'"
+    build a 1-1
+
+    try_install a "a,z-2-1" "z"
+}
+
+# z-2-1 has no such Conflicts but obsoletes a: nothing replaces z, also
+# with obsoletes = no
+testConflictWithInstalledReplacementStillObsoletes() {
+    msgn "Preparing repositories..."
+    build_installed z 1-1 -c "'a < 5'"
+    build z 2-1 -o a
+    build a 1-1
+
+    try_install_package_should_fail "dir" "-uv --test" a
+    LC_ALL=C $POLDEK_INSTALL -uv --test a 2>&1 | grep -q "conflicts with installed z-1-1"
+    assertEquals "installed z-1-1 should be named" "$?" "0"
+    try_install_package_should_fail "dir" "-uv --test -Oobsoletes=no" a
+}
+
+# ...and for one z-3-1 words another way
+testConflictWithInstalledReplacementOtherEntry() {
+    msgn "Preparing repositories..."
+    build_installed z 1-1 -c "'a < 5'"
+    build z 2-1
+    build z 3-1 -c "'a < 6'"
+    build a 1-1
+
+    try_install a "a,z-2-1" "z"
+}
+
+# z-2-1 has a Conflicts on a as well, but a-1-1 is not what it names
+testConflictWithInstalledReplacementEntryNotMatching() {
+    msgn "Preparing repositories..."
+    build_installed z 1-1 -c "'a < 5'"
+    build z 2-1 -c "'a > 5'"
+    build a 1-1
+
+    try_install a "a,z-2-1" "z"
+}
+
+# z-3-1 conflicts with q, which a brings in: z-2-1 replaces z
+testConflictWithInstalledReplacementConflictsWithMarked() {
+    msgn "Preparing repositories..."
+    build_installed z 1-1 -c "'a < 5'"
+    build q 1-1
+    build z 2-1
+    build z 3-1 -c q
+    build a 1-1 -r q
+
+    try_install a "a,q,z-2-1" "z"
+}
+
+# a and a-z, requested together, are one name group: a-z-3-1 is marked before
+# a is processed and conflicts with q, which a requires; it is still the
+# replacement, a-z-2-1 is not added, and the plan is refused by that conflict
+testConflictWithInstalledReplacementKeepsMarkedVersion() {
+    msgn "Preparing repositories..."
+    build_installed a-z 1-1 -c "'a < 5'"
+    build a-z 2-1
+    build a-z 3-1 -c q
+    build q 1-1
+    build a 1-1 -r q
+
+    try_install_package_should_fail "dir" "-uv --test" "a a-z" \
+        "a,a-z-3-1,q" "a-z-1-1"
+    # ...while the version the user pinned is the one taken and the newer one
+    # in conflict with q is not added: the plan a roll back would give
+    try_install_package "dir" "-uv --test" "a a-z-2-1" \
+        "a,a-z-2-1,q" "a-z-1-1"
+}
+
+# the same, a-z-3-1 has no conflicts: a-z-2-1 pinned by the user is the
+# replacement still, a-z-3-1 is not added
+testConflictWithInstalledReplacementKeepsMarkedOlderVersion() {
+    msgn "Preparing repositories..."
+    build_installed a-z 1-1 -c "'a < 5'"
+    build a-z 2-1
+    build a-z 3-1
+    build a 1-1
+
+    try_install_package "dir" "-uv --test" "a a-z-2-1" \
+        "a,a-z-2-1" "a-z-1-1"
+}
+
+# z-2-1 provides zz, which a conflicts with as well: w, another provider
+# of zc = 2, replaces z
+testConflictWithInstalledReplacementOtherProvider() {
+    msgn "Preparing repositories..."
+    build_installed z 1-1 -p "'zc = 1'"
+    build z 2-1 -p "'zc = 2'" -p zz
+    build w 1-1 -p "'zc = 2'" -o z
+    build a 1-1 -c "'zc < 2'" -c zz
+
+    try_install a "a,w" "z"
+}
+
+# v and w provide zc = 2, which a does not conflict with; only w replaces
+# installed z-1-1
+testConflictWithInstalledReplacementProviderReplaces() {
+    msgn "Preparing repositories..."
+    build_installed z 1-1 -p "'zc = 1'"
+    build v 1-1 -p "'zc = 2'"
+    build w 1-1 -p "'zc = 2'" -o z
+    build a 1-1 -c "'zc < 2'"
+
+    try_install a "a,w" "z"
+}
+
+# ...also when a provides zc = 2 itself
+testConflictWithInstalledReplacementProviderSelf() {
+    msgn "Preparing repositories..."
+    build_installed z 1-1 -p "'zc = 1'"
+    build w 1-1 -p "'zc = 2'" -o z
+    build a 1-1 -c "'zc < 2'" -p "'zc = 2'"
+
+    try_install a "a,w" "z"
+}
+
+# z-3-1 conflicts with a file of a: z-2-1 replaces z
+testConflictWithInstalledReplacementConflictsWithFile() {
+    msgn "Preparing repositories..."
+    build_installed z 1-1 -c "'a < 5'"
+    build z 2-1
+    build z 3-1 -c /opt/feature
+    build a 1-1 -f /opt/feature
+
+    try_install a "a,z-2-1" "z"
+}
+
+# z conflicts with a file of a, b needs both
+testConflictWithFileOfPackageInSet() {
+    build a -f /opt/feature
+    build z -c /opt/feature
+    build b -r a -r z
+
+    try_install_package_should_fail "dir" "-uv --test" b
+    LC_ALL=C $POLDEK_INSTALL -uv --test b 2>&1 | grep -q "error: z-1-1 conflicts with a-1-1"
+    assertEquals "the conflict should be reported" "$?" "0"
+}
+
 # b conflicts with installed c
 testConflictUpgrade() {
     build_installed a -r "foo" -r "bar"

@@ -19,9 +19,45 @@
 
 #include "ictx.h"
 
+/* How many of the packages to install is pkg in conflict with, whichever
+   of the two says so? An Obsoletes counts whatever obsoletes says: rpm
+   applies it between the packages of one transaction */
+int i3_conflicts_with_marked(struct i3ctx *ictx, const struct pkg *pkg)
+{
+    const tn_array *pkgs = iset_packages(ictx->inset);
+    int i, n = 0;
+
+    for (i = 0; i < n_array_size(pkgs); i++) {
+        const struct pkg *marked = n_array_nth(pkgs, i);
+
+        if (pkg_conflicts_with(pkg, marked) || pkg_conflicts_with(marked, pkg))
+            n++;
+    }
+
+    return n;
+}
+
+/* Is a newer version of pkg among the packages to install? */
+static int newer_version_marked(struct i3ctx *ictx, const tn_array *pkgs,
+                                const struct pkg *pkg)
+{
+    int i;
+
+    for (i=0; i < n_array_size(pkgs); i++) {
+        struct pkg *p = n_array_nth(pkgs, i);
+        if (!pkg_is_kind_of(p, pkg))
+            continue;
+
+        if (pkg_cmp_evr(p, pkg) > 0 && i3_is_marked(ictx, p))
+            return 1;
+    }
+
+    return 0;
+}
+
 static
 int find_direct_replacement(struct i3ctx *ictx, struct pkg *pkg,
-                            const struct capreq *cnfl, struct pkg **rpkg)
+                            struct pkg **rpkg)
 {
     tn_array *pkgs;
     struct pkgset *ps;
@@ -32,13 +68,21 @@ int find_direct_replacement(struct i3ctx *ictx, struct pkg *pkg,
 
     /* simply higest version */
     if ((pkgs = pkgset_search(ps, PS_SEARCH_NAME, pkg->name))) {
+        /* a marked one is the replacement, whichever version it is, even
+           in conflict (the set check reports it) */
+        if (newer_version_marked(ictx, pkgs, pkg)) {
+            n_array_free(pkgs);
+            return 1;
+        }
+
         for (i=0; i < n_array_size(pkgs); i++) {
             struct pkg *p = n_array_nth(pkgs, i);
             if (!pkg_is_kind_of(p, pkg))
                 continue;
 
-            /* still conflicted */
-            if (p->cnfls && n_array_bsearch(p->cnfls, cnfl))
+            /* in conflict with a package to install: the one of this
+               conflict, or another */
+            if (i3_conflicts_with_marked(ictx, p))
                 continue;
 
             if (pkg_cmp_evr(p, pkg) > 0) {
@@ -49,18 +93,44 @@ int find_direct_replacement(struct i3ctx *ictx, struct pkg *pkg,
         n_array_free(pkgs);
     }
 
-    if (*rpkg && i3_is_marked(ictx, *rpkg)) {
-        pkg_free(*rpkg);
-        *rpkg = NULL;
-        return 1;
+    return (*rpkg != NULL);
+}
+
+/* The depsolver's pick among the providers of req that replace installed
+   dbpkg, as i3_find_req() makes it; another one leaves dbpkg in place */
+static int find_replacing_provider(int indent, struct i3ctx *ictx,
+                                   const struct pkg *pkg, const struct pkg *dbpkg,
+                                   const struct capreq *req, struct pkg **best_pkg,
+                                   tn_array *candidates)
+{
+    tn_array *pkgs = NULL;
+    int i, found;
+
+    *best_pkg = NULL;
+    /* no pkg here: given pkg, the lookup stops with no list when pkg
+       itself provides req, though another provider may replace dbpkg */
+    if (!pkgset_find_match_packages(ictx->ps, NULL, req, &pkgs, 1) || pkgs == NULL)
+        return 0;               /* none, or rpmlib() and other caps of no package */
+
+    for (i = n_array_size(pkgs) - 1; i >= 0; i--) {
+        if (!pkg_obsoletes_pkg(n_array_nth(pkgs, i), dbpkg))
+            n_array_remove_nth(pkgs, i);
     }
 
-    return (*rpkg != NULL);
+    found = i3_pick_pkg(indent, ictx, pkg, pkgs, best_pkg);
+
+    if (candidates && n_array_size(pkgs) > 1) {
+        while (n_array_size(pkgs))
+            n_array_push(candidates, n_array_shift(pkgs));
+    }
+
+    n_array_free(pkgs);
+    return found;
 }
 
 static
 int find_indirect_replacement(struct i3ctx *ictx, struct pkg *pkg,
-                              const struct capreq *cnfl, struct pkg **rpkg)
+                              struct pkg **rpkg)
 {
     tn_array *pkgs;
     struct pkgset *ps;
@@ -76,8 +146,9 @@ int find_indirect_replacement(struct i3ctx *ictx, struct pkg *pkg,
             if (!pkg_is_kind_of(p, pkg))
                 continue;
 
-            /* still conflicted */
-            if (p->cnfls && n_array_bsearch(p->cnfls, cnfl))
+            /* in conflict with a package to install: the one of this
+               conflict, or another */
+            if (i3_conflicts_with_marked(ictx, p))
                 continue;
 
             if (pkg_caps_obsoletes_pkg_caps(p, pkg) &&
@@ -105,8 +176,9 @@ static int resolve_conflict(int indent, struct i3ctx *ictx,
 {
     struct capreq *req = NULL;
     struct pkg *tomark = NULL;
+    struct i3pkg *i3tomark;
     tn_array   *candidates = NULL;
-    int found = 0, by_replacement = 0;
+    int found = 0;
 
     i3_return_zero_if_stoppped(ictx);
 
@@ -131,19 +203,16 @@ static int resolve_conflict(int indent, struct i3ctx *ictx,
     indent++;
 
     /* if newer version exists then just upgrade (UpgradeMultipleByConflict case) */
-    found = find_direct_replacement(ictx, dbpkg, cnfl, &tomark);
-    if (found) {
-        by_replacement = 1;
-
-    } else {
-
+    found = find_direct_replacement(ictx, dbpkg, &tomark);
+    if (!found) {
         if (i3_is_user_choosable_equiv(ictx->ts))
             candidates = pkgs_array_new(8);
 
         n_assert(tomark == NULL);
-        found = i3_find_req(indent, ictx, pkg, req, &tomark, candidates);
+        found = find_replacing_provider(indent, ictx, pkg, dbpkg, req, &tomark,
+                                        candidates);
 
-        /* messy a bit, i3_find_req choose tomark among candidates, do pkg_link()
+        /* messy a bit, the pick chooses tomark among candidates, do pkg_link()
            here to be consistent with find_direct_replacement */
         if (tomark)
             tomark = pkg_link(tomark);
@@ -155,8 +224,7 @@ static int resolve_conflict(int indent, struct i3ctx *ictx,
 
     if (!found) {
         n_assert(tomark == NULL);
-        found = find_indirect_replacement(ictx, dbpkg, cnfl, &tomark);
-        by_replacement = 1;
+        found = find_indirect_replacement(ictx, dbpkg, &tomark);
 
     } else {
         struct pkg *real_tomark = tomark;
@@ -184,20 +252,12 @@ static int resolve_conflict(int indent, struct i3ctx *ictx,
     if (tomark == NULL)   /* already in inset, or q or n */
         goto l_end;
 
-    found = 0;
-    if (by_replacement || pkg_obsoletes_pkg(tomark, dbpkg)) {
-        struct i3pkg *i3tomark;
-
-        tracef(indent, "%s&%s cnfl %s => install %s\n", pkg_id(pkg), pkg_id(dbpkg),
-               capreq_stra(cnfl), pkg_id(tomark));
-        found = 1;
-        i3tomark = i3pkg_new(tomark, 0, pkg, req, I3PKGBY_REQ);
-        i3_process_package(indent, ictx, i3tomark);
-        i3pkg_free(i3tomark);
-    } else {
-        tracef(indent, "%s&%s cnfl %s => not found\n", pkg_id(pkg), pkg_id(dbpkg),
-               capreq_stra(cnfl));
-    }
+    /* each of the three searches above gives a package that replaces dbpkg */
+    tracef(indent, "%s&%s cnfl %s => install %s\n", pkg_id(pkg), pkg_id(dbpkg),
+           capreq_stra(cnfl), pkg_id(tomark));
+    i3tomark = i3pkg_new(tomark, 0, pkg, req, I3PKGBY_REQ);
+    i3_process_package(indent, ictx, i3tomark);
+    i3pkg_free(i3tomark);
 
 l_end:
     if (tomark)
@@ -275,6 +335,60 @@ void i3_report_db_conflicts(struct i3ctx *ictx)
     }
 
     n_array_cfree(&ictx->db_conflicts);
+}
+
+/* Does an entry of pkg name a file path? The index of capabilities, which
+   i3_get_package_conflicted_pkgs() reads, does not hold its owner */
+static int names_path(const struct pkg *pkg)
+{
+    int i;
+
+    for (i = 0; pkg->cnfls && i < n_array_size(pkg->cnfls); i++) {
+        if (capreq_is_file((struct capreq *)n_array_nth(pkg->cnfls, i)))
+            return 1;
+    }
+
+    return 0;
+}
+
+/* Conflicts between the packages to install are reported once all of them
+   are processed: the one a package conflicts with may get marked after it */
+void i3_report_set_conflicts(struct i3ctx *ictx)
+{
+    const tn_array *pkgs = iset_packages(ictx->inset);
+    int i, j;
+
+    if (!ictx->ts->getop(ictx->ts, POLDEK_OP_CONFLICTS))
+        return;
+
+    for (i = 0; i < n_array_size(pkgs); i++) {
+        struct pkg *pkg = n_array_nth(pkgs, i);
+        tn_array *cnflpkgs;
+
+        if (names_path(pkg)) {  /* each of them is asked instead */
+            for (j = 0; j < n_array_size(pkgs); j++) {
+                struct pkg *marked = n_array_nth(pkgs, j);
+
+                if (pkg_conflicts_with(pkg, marked))
+                    i3_error(ictx, pkg, I3ERR_CONFLICT, _("%s conflicts with %s"),
+                             pkg_id(pkg), pkg_id(marked));
+            }
+            continue;
+        }
+
+        cnflpkgs = i3_get_package_conflicted_pkgs(0, ictx, pkg);
+        if (cnflpkgs == NULL)
+            continue;
+
+        for (j = 0; j < n_array_size(cnflpkgs); j++) {
+            struct reqpkg *cpkg = n_array_nth(cnflpkgs, j);
+
+            if (i3_is_marked(ictx, cpkg->pkg))
+                i3_error(ictx, pkg, I3ERR_CONFLICT, _("%s conflicts with %s"),
+                         pkg_id(pkg), pkg_id(cpkg->pkg));
+        }
+        n_array_free(cnflpkgs);
+    }
 }
 
 /* check if cnfl conflicts with db */
@@ -423,22 +537,6 @@ int i3_process_pkg_conflicts(int indent, struct i3ctx *ictx, struct i3pkg *i3pkg
         return 1;
 
     tracef(indent, "%s", pkg_id(pkg));
-
-    tn_array *cnflpkgs = i3_get_package_conflicted_pkgs(indent, ictx, pkg);
-    /* conflicts in install set */
-    if (cnflpkgs != NULL) {
-        for (i = 0; i < n_array_size(cnflpkgs); i++) {
-            struct reqpkg *cpkg = n_array_nth(cnflpkgs, i);
-            n_assert((cpkg->flags & REQPKG_CONFLICT));
-
-            if (i3_is_marked(ictx, cpkg->pkg)) {
-                i3_error(ictx, pkg, I3ERR_CONFLICT, _("%s conflicts with %s"),
-                         pkg_id(pkg), pkg_id(cpkg->pkg));
-                ncnfl++;
-            }
-        }
-        n_array_cfree(&cnflpkgs);
-    }
 
     /*
        XXX selfcaps are added on index, but here they may be not indexed at all here.
