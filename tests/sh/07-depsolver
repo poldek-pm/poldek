@@ -310,6 +310,38 @@ testConflictWithInstalledReplacementConflictsWithMarked() {
     try_install a "a,q,z-2-1" "z"
 }
 
+# a and a-z, requested together, are one name group: a-z-3-1 is marked before
+# a is processed and conflicts with q, which a requires; it is still the
+# replacement, a-z-2-1 is not added, and the plan is refused by that conflict
+testConflictWithInstalledReplacementKeepsMarkedVersion() {
+    msgn "Preparing repositories..."
+    build_installed a-z 1-1 -c "'a < 5'"
+    build a-z 2-1
+    build a-z 3-1 -c q
+    build q 1-1
+    build a 1-1 -r q
+
+    try_install_package_should_fail "dir" "-uv --test" "a a-z" \
+        "a,a-z-3-1,q" "a-z-1-1"
+    # ...while the version the user pinned is the one taken and the newer one
+    # in conflict with q is not added: the plan a roll back would give
+    try_install_package "dir" "-uv --test" "a a-z-2-1" \
+        "a,a-z-2-1,q" "a-z-1-1"
+}
+
+# the same, a-z-3-1 has no conflicts: a-z-2-1 pinned by the user is the
+# replacement still, a-z-3-1 is not added
+testConflictWithInstalledReplacementKeepsMarkedOlderVersion() {
+    msgn "Preparing repositories..."
+    build_installed a-z 1-1 -c "'a < 5'"
+    build a-z 2-1
+    build a-z 3-1
+    build a 1-1
+
+    try_install_package "dir" "-uv --test" "a a-z-2-1" \
+        "a,a-z-2-1" "a-z-1-1"
+}
+
 # z-2-1 provides zz, which a conflicts with as well: w, another provider
 # of zc = 2, replaces z
 testConflictWithInstalledReplacementOtherProvider() {

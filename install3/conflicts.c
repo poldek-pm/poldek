@@ -37,6 +37,24 @@ int i3_conflicts_with_marked(struct i3ctx *ictx, const struct pkg *pkg)
     return n;
 }
 
+/* Is a newer version of pkg among the packages to install? */
+static int newer_version_marked(struct i3ctx *ictx, const tn_array *pkgs,
+                                const struct pkg *pkg)
+{
+    int i;
+
+    for (i=0; i < n_array_size(pkgs); i++) {
+        struct pkg *p = n_array_nth(pkgs, i);
+        if (!pkg_is_kind_of(p, pkg))
+            continue;
+
+        if (pkg_cmp_evr(p, pkg) > 0 && i3_is_marked(ictx, p))
+            return 1;
+    }
+
+    return 0;
+}
+
 static
 int find_direct_replacement(struct i3ctx *ictx, struct pkg *pkg,
                             struct pkg **rpkg)
@@ -50,6 +68,13 @@ int find_direct_replacement(struct i3ctx *ictx, struct pkg *pkg,
 
     /* simply higest version */
     if ((pkgs = pkgset_search(ps, PS_SEARCH_NAME, pkg->name))) {
+        /* a marked one is the replacement, whichever version it is, even
+           in conflict (the set check reports it) */
+        if (newer_version_marked(ictx, pkgs, pkg)) {
+            n_array_free(pkgs);
+            return 1;
+        }
+
         for (i=0; i < n_array_size(pkgs); i++) {
             struct pkg *p = n_array_nth(pkgs, i);
             if (!pkg_is_kind_of(p, pkg))
@@ -66,12 +91,6 @@ int find_direct_replacement(struct i3ctx *ictx, struct pkg *pkg,
             }
         }
         n_array_free(pkgs);
-    }
-
-    if (*rpkg && i3_is_marked(ictx, *rpkg)) {
-        pkg_free(*rpkg);
-        *rpkg = NULL;
-        return 1;
     }
 
     return (*rpkg != NULL);
