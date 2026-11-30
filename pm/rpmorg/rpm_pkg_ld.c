@@ -25,6 +25,7 @@
 #include "capreq.h"
 #include "pkg.h"
 #include "pkg_intern.h"
+#include "pkgmisc.h"
 #include "pkgu.h"
 #include "pkgfl.h"
 #include "depdirs.h"
@@ -78,6 +79,24 @@ static int is_suggestion(unsigned flag)
     return (flag & RPMSENSE_MISSINGOK);
 }
 
+
+/* "name = e:v-r" of pkg itself, as rpm puts into Provides */
+static int is_selfcap(const struct pkg *pkg, const char *name,
+                      const char *evr, unsigned relflags)
+{
+    const char *ver, *rel;
+    int32_t epoch;
+    char *s;
+
+    if (evr == NULL || !n_str_eq(name, pkg->name))
+        return 0;
+
+    n_strdupap(evr, &s);
+    if (!poldek_util_parse_evr(s, &epoch, &ver, &rel))
+        return 0;
+
+    return pkg__is_selfcap(pkg, name, epoch, ver, rel, relflags);
+}
 
 static
 tn_array *load_capreqs(tn_alloc *na, tn_array *arr, const Header h,
@@ -183,6 +202,10 @@ tn_array *load_capreqs(tn_alloc *na, tn_array *arr, const Header h,
                 cr_flags = setup_reqflags(flag, cr_flags);
             }
         }
+
+        /* caps do not hold it, pkg_cap_iter yields it */
+        if (pmcap_tag == PMCAP_CAP && pkg && is_selfcap(pkg, name, evr, cr_relflags))
+            continue;
 
         /* extra capreq flag (OBCNFL, VRYWEAK) */
         if (tgs->set_cr_flag != 0)
@@ -579,10 +602,8 @@ struct pkg *pm_rpm_ldhdr(tn_alloc *na, Header h, const char *fname, unsigned fsi
 
     msg(4, "ld %s\n", pkg_id(pkg));
 
-    if (ldflags & PKG_LDCAPS) {
+    if (ldflags & PKG_LDCAPS)
         pkg->caps = load_capreqs(na, NULL, h, pkg, PMCAP_CAP);
-        pkg__remove_selfcap(pkg);
-    }
 
     if (ldflags & PKG_LDREQS) {
         pkg->reqs = load_capreqs(na, NULL, h, pkg, PMCAP_REQ);

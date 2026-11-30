@@ -13,10 +13,14 @@
 #ifndef POLDEK_PKG_INTERN_H
 #define POLDEK_PKG_INTERN_H
 
+#include <stdint.h>
+
 struct pkg;
 
-/* pkg.c: drops the selfcap the loaded Provides carry (rpm adds one to
-   every package); caps do not hold it, pkg_cap_iter yields it */
-void pkg__remove_selfcap(struct pkg *pkg);
+/* pkg.c: is "name = e:v-r" the package itself? rpm puts it into every
+   package's Provides; the loaders skip it, as caps do not hold it and
+   pkg_cap_iter yields it */
+int pkg__is_selfcap(const struct pkg *pkg, const char *name, int32_t epoch,
+                    const char *ver, const char *rel, unsigned relflags);
 
 #endif

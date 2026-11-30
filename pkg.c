@@ -494,18 +494,17 @@ void pkg_free(struct pkg *pkg)
 }
 
 
-void pkg__remove_selfcap(struct pkg *pkg)
+int pkg__is_selfcap(const struct pkg *pkg, const char *name, int32_t epoch,
+                    const char *ver, const char *rel, unsigned relflags)
 {
-    if (pkg->caps == NULL)
-        return;
+    if ((relflags & REL_ALL) != REL_EQ || pkg->epoch != epoch)
+        return 0;
 
-    for (int i = n_array_size(pkg->caps) - 1; i >= 0; i--) {
-        if (pkg_eq_capreq(pkg, n_array_nth(pkg->caps, i)))
-            n_array_remove_nth(pkg->caps, i);
-    }
+    if (ver == NULL || rel == NULL || pkg->ver == NULL || pkg->rel == NULL)
+        return 0;
 
-    if (n_array_size(pkg->caps) == 0)
-        n_array_cfree(&pkg->caps);
+    return n_str_eq(pkg->name, name) && n_str_eq(pkg->ver, ver) &&
+        n_str_eq(pkg->rel, rel);
 }
 
 /* RET: bool, true if cmprc matches relation */

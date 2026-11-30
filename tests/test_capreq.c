@@ -259,27 +259,24 @@ START_TEST(test_pkg_cap_iter_selfcap) {
 }
 END_TEST
 
-/* the selfcap rpm adds to Provides is dropped as a package is loaded */
-START_TEST(test_pkg_remove_selfcap) {
-    struct pkg *pkg = pkg_new("a", 0, "1", "1", "noarch", "linux");
+/* the selfcap rpm adds to Provides, which the loaders skip */
+START_TEST(test_pkg_is_selfcap) {
+    struct pkg *pkg = pkg_new("a", 1, "2", "3", "noarch", "linux");
 
-    pkg->caps = capreq_arr_new(2);
-    n_array_push(pkg->caps, capreq_new(NULL, "a", 0, "1", "1", REL_EQ, 0));
-    n_array_push(pkg->caps, capreq_new(NULL, "a", 0, "0", "1", REL_EQ, 0));
-    pkg__remove_selfcap(pkg);
-    expect_int(n_array_size(pkg->caps), 1);
-    expect_str(capreq_snprintf_s(n_array_nth(pkg->caps, 0)), "a = 0-1");
-
-    n_array_clean(pkg->caps);
-    n_array_push(pkg->caps, capreq_new(NULL, "a", 0, "1", "1", REL_EQ, 0));
-    pkg__remove_selfcap(pkg);
-    expect_null(pkg->caps);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, "2", "3", REL_EQ), 1);
+    expect_int(pkg__is_selfcap(pkg, "b", 1, "2", "3", REL_EQ), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 0, "2", "3", REL_EQ), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, "1", "3", REL_EQ), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, "2", "1", REL_EQ), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, "2", "3", REL_EQ | REL_GT), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, "2", NULL, REL_EQ), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, NULL, NULL, 0), 0);
     pkg_free(pkg);
 }
 END_TEST
 
 NTEST_RUNNER("capreq", test_new_vr_limit, test_pkg_new_vr_limit,
-             test_pkg_cap_iter_selfcap, test_pkg_remove_selfcap,
+             test_pkg_cap_iter_selfcap, test_pkg_is_selfcap,
              test_pkg_new_nevra_limit, test_pkg_new_arch_limit,
              test_clone_long_name, test_clone_long_version,
              test_clone_long_evr, test_clone_short,
