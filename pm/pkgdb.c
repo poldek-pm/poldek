@@ -409,21 +409,24 @@ static int header_cap_match_req(struct pm_ctx *ctx, void *hdr,
                                 const struct capreq *req, unsigned ma_flags)
 {
     struct pkg  pkg;
+    tn_array    *caps;
     int         rc;
 
     DBGF("header_cap_match_req\n");
     rc = 0;
     memset(&pkg, 0, sizeof(pkg));
-    pkg.caps = capreq_arr_new(0);
-    if (!ctx->mod->hdr_ld_capreqs(pkg.caps, hdr, PMCAP_CAP))
+    caps = capreq_arr_new(0);
+    if (!ctx->mod->hdr_ld_capreqs(caps, hdr, PMCAP_CAP)) {
+        n_array_free(caps);
         return -1;
-
-    if (n_array_size(pkg.caps) > 0) {
-        n_array_sort(pkg.caps);
-        rc = pkg_caps_match_req(&pkg, req, ma_flags);
     }
 
-    n_array_free(pkg.caps);
+    pkg.caps = capreqs_new(NULL, caps);
+    if (pkg.caps) {
+        rc = pkg_caps_match_req(&pkg, req, ma_flags);
+        capreqs_free(NULL, pkg.caps);
+    }
+
     return rc;
 }
 
@@ -590,8 +593,8 @@ int pkgdb_q_obsoletedby_pkg(struct pkgdb *db, tn_array *dbpkgs,
         return n;
 
     /* Obsoletes */
-    for (i=0; i < n_array_size(pkg->cnfls); i++) {
-        struct capreq *cnfl = n_array_nth(pkg->cnfls, i);
+    for (i=0; i < n_tuple_size(pkg->cnfls); i++) {
+        struct capreq *cnfl = n_tuple_nth(pkg->cnfls, i);
 
         if (!capreq_is_obsl(cnfl))
             continue;
@@ -686,9 +689,9 @@ static int q_what_requires(struct pkgdb *db, tn_array *dbpkgs,
                 int i;
                 DBGF("%s <- %s\n", capreq_name(cap), pkg_snprintf_s(pkg));
                 if (pkg->caps)
-                    for (i=0; i<n_array_size(pkg->caps); i++)
+                    for (i=0; i<n_tuple_size(pkg->caps); i++)
                         DBGF("- %s\n",
-                             capreq_snprintf_s0(n_array_nth(pkg->caps, i)));
+                             capreq_snprintf_s0(n_tuple_nth(pkg->caps, i)));
 
 
             }

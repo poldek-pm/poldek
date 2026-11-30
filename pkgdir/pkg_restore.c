@@ -607,27 +607,26 @@ struct pkg *pkg_ldtags(tn_alloc *na, struct pkg *pkg,
 
     if (pkgt->flags & PKGT_HAS_CAP) {
         n_assert(pkgt->caps && n_array_size(pkgt->caps));
-        pkg->caps = pkgt->caps;
+        pkg->caps = capreqs_new(na, pkgt->caps);
         pkgt->caps = NULL;
     }
 
     if (pkgt->flags & PKGT_HAS_REQ) {
         n_assert(pkgt->reqs && n_array_size(pkgt->reqs));
-        pkg->reqs = pkgt->reqs;
+        pkg->reqs = capreqs_new(na, pkgt->reqs);
         pkgt->reqs = NULL;
     }
 
     if (pkgt->sugs) {
         n_assert(n_array_size(pkgt->sugs));
-        pkg->sugs = pkgt->sugs;
+        pkg->sugs = capreqs_new(na, pkgt->sugs);
         pkgt->sugs = NULL;
     }
 
 
     if (pkgt->flags & PKGT_HAS_CNFL) {
         n_assert(pkgt->cnfls && n_array_size(pkgt->cnfls));
-        n_array_sort(pkgt->cnfls);
-        pkg->cnfls = pkgt->cnfls;
+        pkg->cnfls = capreqs_new(na, pkgt->cnfls);
         pkgt->cnfls = NULL;
     }
 

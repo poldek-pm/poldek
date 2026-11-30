@@ -82,8 +82,8 @@ static struct orphan *orphan_new(int indent, struct i3ctx *ictx,
 
     /* each requirement a lost cap satisfied; pkg_requires_cap() would
        skip a plain x when x = 1 goes */
-    for (i=0; caps && pkg->reqs && i < n_array_size(pkg->reqs); i++) {
-        struct capreq *req = n_array_nth(pkg->reqs, i);
+    for (i=0; caps && pkg->reqs && i < n_tuple_size(pkg->reqs); i++) {
+        struct capreq *req = n_tuple_nth(pkg->reqs, i);
 
         if (caps_match_req(caps, req)) {
             tracef(indent, "%s requires %s? yes", pkg_id(pkg), capreq_stra(req));
@@ -93,8 +93,8 @@ static struct orphan *orphan_new(int indent, struct i3ctx *ictx,
 
     /* a boolean requirement names the caps in it, and only the whole
        expression tells whether it still holds */
-    for (i=0; pkg->reqs && i < n_array_size(pkg->reqs); i++) {
-        struct capreq *req = n_array_nth(pkg->reqs, i);
+    for (i=0; pkg->reqs && i < n_tuple_size(pkg->reqs); i++) {
+        struct capreq *req = n_tuple_nth(pkg->reqs, i);
 
         if (booldep_is_boolean_req(req) && boolreq_names_cap(req, changed_caps) &&
             !i3_boolreq_holds(indent, ictx, pkg, req)) {
@@ -428,7 +428,7 @@ static int dbpkg_provides_cap(const struct pkg *dbpkg,
     if (pkg_eq_capreq(dbpkg, cap))
         return 1;
 
-    return dbpkg->caps && n_array_bsearch(dbpkg->caps, cap) != NULL;
+    return capreqs_contains_cap(dbpkg->caps, cap);
 }
 
 /* caps and files pkg provides and dbpkg, the package it replaces, did not,

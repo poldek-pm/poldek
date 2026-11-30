@@ -262,7 +262,7 @@ struct pkg *make_req_pkg(const char *name, const char *evr, unsigned relflags)
     n_array_push(reqs, req);
 
     struct pkg *pkg = pkg_new("foo", 0, "1", "1", NULL, NULL);
-    pkg->reqs = reqs;
+    pkg->reqs = capreqs_new(NULL, reqs);
     return pkg;
 }
 
@@ -299,7 +299,7 @@ START_TEST (test_pkg_requires_cap) {
 
         req = pkg_requires_cap(pkg, cap);
         NTEST_LOG("pkg with req %s requires cap %s => %s, expected %s\n",
-                  capreq_stra((struct capreq*)n_array_nth(pkg->reqs, 0)),
+                  capreq_stra((struct capreq*)n_tuple_nth(pkg->reqs, 0)),
                   capreq_stra(cap),
                   req ? capreq_stra(req) : NULL,
                   pa.expected ? "non-null" : "null");
@@ -330,7 +330,7 @@ struct pkg *make_reqs_pkg(struct treq treqs[])
     }
 
     struct pkg *pkg = pkg_new("foo", 0, "1", "1", NULL, NULL);
-    pkg->reqs = reqs;
+    pkg->reqs = capreqs_new(NULL, reqs);
     return pkg;
 }
 

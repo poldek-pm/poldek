@@ -204,8 +204,8 @@ int process_reqs(int indent, tn_array *reqpkgs, struct pkgset *ps, const struct 
     if (pkg->reqs == NULL)
         return 0;
 
-    for (int i=0; i < n_array_size(pkg->reqs); i++) {
-        struct capreq *req = n_array_nth(pkg->reqs, i);
+    for (int i=0; i < n_tuple_size(pkg->reqs); i++) {
+        struct capreq *req = n_tuple_nth(pkg->reqs, i);
         if (capreq_is_rpmlib(req))
             continue;
 
@@ -377,7 +377,7 @@ tn_array *pkgset_get_required_packages_x(int indent, struct pkgset *ps,
 
     pkgset__index_caps(ps);
 
-    tn_array *reqpkgs = reqpkgs_array_new(n_array_size(pkg->reqs)/2+2);
+    tn_array *reqpkgs = reqpkgs_array_new(n_tuple_size(pkg->reqs)/2+2);
     process_reqs(indent, reqpkgs, ps, pkg, ps->_req_cache, true,
                  unreqh ? *unreqh : NULL);
 
@@ -508,8 +508,8 @@ tn_array *pkgset_get_conflicted_packages(int indent, struct pkgset *ps, const st
     }
 
     tn_array *re = NULL;
-    for (int i=0; i < n_array_size(pkg->cnfls); i++) {
-        struct capreq *cnfl = n_array_nth(pkg->cnfls, i);
+    for (int i=0; i < n_tuple_size(pkg->cnfls); i++) {
+        struct capreq *cnfl = n_tuple_nth(pkg->cnfls, i);
         //if (capreq_is_obsl(cnfl)) // XXX
         //    continue;
 
@@ -528,8 +528,8 @@ tn_array *pkgset_get_conflicted_packages(int indent, struct pkgset *ps, const st
    of capabilities holds no files */
 int pkg_conflicts_with(const struct pkg *pkg, const struct pkg *with)
 {
-    for (int i = 0; pkg->cnfls && i < n_array_size(pkg->cnfls); i++) {
-        struct capreq *cnfl = n_array_nth(pkg->cnfls, i);
+    for (int i = 0; pkg->cnfls && i < n_tuple_size(pkg->cnfls); i++) {
+        struct capreq *cnfl = n_tuple_nth(pkg->cnfls, i);
 
         if (pkg_provides_or_owns(with, cnfl) && cnfl_names_pkg(pkg, cnfl, with))
             return 1;
@@ -543,8 +543,8 @@ int pkg_conflicts_with(const struct pkg *pkg, const struct pkg *with)
 static bool satisfies_req_of(const struct pkg *pkg, const struct pkg *spkg,
                              const char *capname)
 {
-    for (int i = 0; spkg->reqs && i < n_array_size(spkg->reqs); i++) {
-        const struct capreq *req = n_array_nth(spkg->reqs, i);
+    for (int i = 0; spkg->reqs && i < n_tuple_size(spkg->reqs); i++) {
+        const struct capreq *req = n_tuple_nth(spkg->reqs, i);
 
         if (strcmp(capreq_name(req), capname) == 0 &&
             pkg_match_req(pkg, req, 1 /* strict */))

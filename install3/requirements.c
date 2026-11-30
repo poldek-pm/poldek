@@ -216,8 +216,8 @@ static struct pkg *select_successor(int indent, struct i3ctx *ictx,
 static const char *get_replacemeant_capname(const struct pkg *pkg)
 {
     int i;
-    for (i=0; i < n_array_size(pkg->cnfls); i++) {
-        struct capreq *cnfl = n_array_nth(pkg->cnfls, i);
+    for (i=0; i < n_tuple_size(pkg->cnfls); i++) {
+        struct capreq *cnfl = n_tuple_nth(pkg->cnfls, i);
 
         if (capreq_versioned(cnfl) || !capreq_is_obsl(cnfl))
             continue;
@@ -783,11 +783,9 @@ static tn_array *with_suggests(int indent, struct i3ctx *ictx, struct pkg *pkg)
 
     suggests = capreq_arr_new(4);
     n_array_ctl_set_freefn(suggests, NULL); /* 'weak' ref */
-    n_array_sort(pkg->sugs);                /* make sure it's sorted as
-                                               capreq_arr_contains rely on this */
 
-    for (i=0; i < n_array_size(pkg->sugs); i++) {
-        struct capreq *req = n_array_nth(pkg->sugs, i);
+    for (i=0; i < n_tuple_size(pkg->sugs); i++) {
+        struct capreq *req = n_tuple_nth(pkg->sugs, i);
         struct pkg *tomark = NULL;
         const char *reqstr = capreq_stra(req);
 
@@ -806,7 +804,7 @@ static tn_array *with_suggests(int indent, struct i3ctx *ictx, struct pkg *pkg)
         }
 
 	/* on upgrade don't suggest package skipped during installation */
-        if (oldpkg && oldpkg->sugs && capreq_arr_contains(oldpkg->sugs, capreq_name(req))) {
+        if (oldpkg && capreqs_contains(oldpkg->sugs, capreq_name(req))) {
     	    trace(indent, "- %s: skipped on install -> don't suggest on upgrade", reqstr);
     	    continue;
         }

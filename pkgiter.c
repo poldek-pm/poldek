@@ -93,8 +93,8 @@ const struct capreq *pkg_cap_iter_get(struct pkg_cap_iter *it)
             return it->cap;
     }
 
-    if (pkg->caps && it->ncap < n_array_size(pkg->caps)) {
-        cap = n_array_nth(pkg->caps, it->ncap);
+    if (pkg->caps && it->ncap < n_tuple_size(pkg->caps)) {
+        cap = n_tuple_nth(pkg->caps, it->ncap);
         it->ncap++;
         return cap;
     }
@@ -118,7 +118,6 @@ const struct capreq *pkg_cap_iter_get(struct pkg_cap_iter *it)
     return it->cap;
 }
 
-
 const struct capreq *pkg_cap_iter_nth(struct pkg_cap_iter *it, int i)
 {
     n_assert(it->flags & PKG_CAP_ITER_NOFL);
@@ -134,10 +133,10 @@ const struct capreq *pkg_cap_iter_nth(struct pkg_cap_iter *it, int i)
         return it->cap;
     }
 
-    if (it->pkg->caps == NULL || i > n_array_size(it->pkg->caps))
+    if (it->pkg->caps == NULL || i > n_tuple_size(it->pkg->caps))
         return NULL;
 
-    return n_array_nth(it->pkg->caps, i - 1);
+    return n_tuple_nth(it->pkg->caps, i - 1);
 }
 
 
@@ -185,8 +184,8 @@ const struct capreq *pkg_req_iter_get(struct pkg_req_iter *it)
 
     it->current_req_type = 0;   /* reset type */
 
-    if (it->pkg->reqs && it->nreq < n_array_size(it->pkg->reqs)) {
-        req = n_array_nth(it->pkg->reqs, it->nreq);
+    if (it->pkg->reqs && it->nreq < n_tuple_size(it->pkg->reqs)) {
+        req = n_tuple_nth(it->pkg->reqs, it->nreq);
         it->nreq++;
 
         if ((it->flags & PKG_ITER_REQUN) && !capreq_is_prereq_un(req))
@@ -205,8 +204,8 @@ const struct capreq *pkg_req_iter_get(struct pkg_req_iter *it)
     }
 
     if ((it->flags & PKG_ITER_REQSUG)) {
-        if (it->pkg->sugs && it->nsug < n_array_size(it->pkg->sugs)) {
-            req = n_array_nth(it->pkg->sugs, it->nsug);
+        if (it->pkg->sugs && it->nsug < n_tuple_size(it->pkg->sugs)) {
+            req = n_tuple_nth(it->pkg->sugs, it->nsug);
             it->current_req_type = PKG_ITER_REQSUG;
             it->nsug++;
 

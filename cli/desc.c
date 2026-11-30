@@ -185,14 +185,14 @@ static void show_caps(struct cmdctx *cmdctx, struct pkg *pkg, int term_width)
     int i, ncol = IDENT;
     char *p, *colon = ", ";
 
-    if (pkg->caps && n_array_size(pkg->caps)) {
+    if (pkg->caps && n_tuple_size(pkg->caps)) {
         int ncaps, hdr_printed = 0;
 
         ncol = IDENT;
-        ncaps = n_array_size(pkg->caps);
+        ncaps = n_tuple_size(pkg->caps);
 
-        for (i=0; i < n_array_size(pkg->caps); i++) {
-            struct capreq *cr = n_array_nth(pkg->caps, i);
+        for (i=0; i < n_tuple_size(pkg->caps); i++) {
+            struct capreq *cr = n_tuple_nth(pkg->caps, i);
 
             if (hdr_printed == 0) {
                 cmdctx_printf_c(cmdctx, PRCOLOR_CYAN, "%-16s", "Provides:");
@@ -222,11 +222,11 @@ static void show_reqs(struct cmdctx *cmdctx, struct pkg *pkg, int term_width)
     int ncol = IDENT, nrpmreqs = 0, nreqs = 0, nprereqs = 0, nprereqs_un = 0;
     int i;
 
-    if (pkg->reqs == NULL || n_array_size(pkg->reqs) == 0)
+    if (pkg->reqs == NULL || n_tuple_size(pkg->reqs) == 0)
         return;
 
-    for (i=0; i<n_array_size(pkg->reqs); i++) {
-        struct capreq *cr = n_array_nth(pkg->reqs, i);
+    for (i=0; i<n_tuple_size(pkg->reqs); i++) {
+        struct capreq *cr = n_tuple_nth(pkg->reqs, i);
         int is_prereq = 0;
 
         if (pkg_eq_capreq(pkg, cr))
@@ -262,8 +262,8 @@ static void show_reqs(struct cmdctx *cmdctx, struct pkg *pkg, int term_width)
 
         ncol = IDENT;
         cmdctx_printf_c(cmdctx, PRCOLOR_CYAN, "%-16s", "Requires(pre):");
-        for (i=0; i<n_array_size(pkg->reqs); i++) {
-            struct capreq *cr = n_array_nth(pkg->reqs, i);
+        for (i=0; i<n_tuple_size(pkg->reqs); i++) {
+            struct capreq *cr = n_tuple_nth(pkg->reqs, i);
 
             if (pkg_eq_capreq(pkg, cr))
                 continue;
@@ -297,8 +297,8 @@ static void show_reqs(struct cmdctx *cmdctx, struct pkg *pkg, int term_width)
 
         ncol = IDENT;
         cmdctx_printf_c(cmdctx, PRCOLOR_CYAN, "%-16s", "Requires:");
-        for (i=0; i<n_array_size(pkg->reqs); i++) {
-            struct capreq *cr = n_array_nth(pkg->reqs, i);
+        for (i=0; i<n_tuple_size(pkg->reqs); i++) {
+            struct capreq *cr = n_tuple_nth(pkg->reqs, i);
 
             if (pkg_eq_capreq(pkg, cr))
                 continue;
@@ -334,8 +334,8 @@ static void show_reqs(struct cmdctx *cmdctx, struct pkg *pkg, int term_width)
 
         ncol = IDENT;
         cmdctx_printf_c(cmdctx, PRCOLOR_CYAN, "%-16s", "Requires(un):");
-        for (i=0; i<n_array_size(pkg->reqs); i++) {
-            struct capreq *cr = n_array_nth(pkg->reqs, i);
+        for (i=0; i<n_tuple_size(pkg->reqs); i++) {
+            struct capreq *cr = n_tuple_nth(pkg->reqs, i);
 
             if (pkg_eq_capreq(pkg, cr))
                 continue;
@@ -364,8 +364,8 @@ static void show_reqs(struct cmdctx *cmdctx, struct pkg *pkg, int term_width)
 
         ncol = IDENT;
         cmdctx_printf_c(cmdctx, PRCOLOR_CYAN, "%-16s", "Requires(rpm):");
-        for (i=0; i<n_array_size(pkg->reqs); i++) {
-            struct capreq *cr = n_array_nth(pkg->reqs, i);
+        for (i=0; i<n_tuple_size(pkg->reqs); i++) {
+            struct capreq *cr = n_tuple_nth(pkg->reqs, i);
 
             if (!capreq_is_rpmlib(cr))
                 continue;
@@ -391,18 +391,18 @@ enum weak_filter {
 };
 
 static void show_weakreqs(struct cmdctx *cmdctx,
-                          const char *label, tn_array *reqs,
+                          const char *label, tn_tuple *reqs,
                           enum weak_filter weakness,
                           int term_width)
 {
     char *p, *colon = ", ";
     int i, n, ncol;
-    int nitems = n_array_size(reqs);
+    int nitems = n_tuple_size(reqs);
 
     if (weakness != WEAK_ANY) {
         nitems = 0;
-        for (i=0; i<n_array_size(reqs); i++) {
-            struct capreq *cr = n_array_nth(reqs, i);
+        for (i=0; i<n_tuple_size(reqs); i++) {
+            struct capreq *cr = n_tuple_nth(reqs, i);
 
             if (weakness == WEAK_WEAK && capreq_is_veryweak(cr))
                 continue;
@@ -419,8 +419,8 @@ static void show_weakreqs(struct cmdctx *cmdctx,
     n = 0;
     ncol = IDENT;
     cmdctx_printf_c(cmdctx, PRCOLOR_CYAN, "%-16s", label);
-    for (i=0; i<n_array_size(reqs); i++) {
-        struct capreq *cr = n_array_nth(reqs, i);
+    for (i=0; i<n_tuple_size(reqs); i++) {
+        struct capreq *cr = n_tuple_nth(reqs, i);
 
         if (weakness == WEAK_VERYWEAK && !capreq_is_veryweak(cr))
             continue;
@@ -611,27 +611,27 @@ static void show_cnfls(struct cmdctx *cmdctx, struct pkg *pkg, int term_width)
 {
     int i, ncol = 0;
 
-    if (pkg->cnfls && n_array_size(pkg->cnfls)) {
+    if (pkg->cnfls && n_tuple_size(pkg->cnfls)) {
         int nobsls = 0;
 
-        for (i=0; i<n_array_size(pkg->cnfls); i++) {
-            struct capreq *cr = n_array_nth(pkg->cnfls, i);
+        for (i=0; i<n_tuple_size(pkg->cnfls); i++) {
+            struct capreq *cr = n_tuple_nth(pkg->cnfls, i);
             if (capreq_is_obsl(cr))
                 nobsls++;
         }
 
-        if (nobsls != n_array_size(pkg->cnfls)) {
+        if (nobsls != n_tuple_size(pkg->cnfls)) {
             int n = 0;
 
             ncol = cmdctx_printf_c(cmdctx, PRCOLOR_CYAN, "%-16s", "Conflicts:");
-            for (i=0; i<n_array_size(pkg->cnfls); i++) {
-                struct capreq *cr = n_array_nth(pkg->cnfls, i);
+            for (i=0; i<n_tuple_size(pkg->cnfls); i++) {
+                struct capreq *cr = n_tuple_nth(pkg->cnfls, i);
 
                 if (capreq_is_obsl(cr))
                     continue;
                 n++;
                 ncol += cmdctx_printf(cmdctx, "%s", capreq_snprintf_s(cr));
-                if (n < n_array_size(pkg->cnfls) - nobsls)
+                if (n < n_tuple_size(pkg->cnfls) - nobsls)
                     ncol += cmdctx_printf(cmdctx, ", ");
 
                 if (ncol >= term_width) {
@@ -646,8 +646,8 @@ static void show_cnfls(struct cmdctx *cmdctx, struct pkg *pkg, int term_width)
             int n = 0;
 
             ncol = cmdctx_printf_c(cmdctx, PRCOLOR_CYAN, "%-16s", "Obsoletes:");
-            for (i=0; i<n_array_size(pkg->cnfls); i++) {
-                struct capreq *cr = n_array_nth(pkg->cnfls, i);
+            for (i=0; i<n_tuple_size(pkg->cnfls); i++) {
+                struct capreq *cr = n_tuple_nth(pkg->cnfls, i);
                 char s[255], slen;
 
                 if (!capreq_is_obsl(cr))

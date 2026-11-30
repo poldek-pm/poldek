@@ -138,12 +138,12 @@ static int pkg_store_bintag(int tag, tn_buf *nbuf)
     return n_buf_write(nbuf, s, 4) == 4;
 }
 
-static void store_capreq_array(const struct pkg *pkg, tn_array *capreqs, int8_t tag, tn_buf *nbuf)
+static void store_capreqs(const struct pkg *pkg, tn_tuple *capreqs, int8_t tag, tn_buf *nbuf)
 {
-    tn_array *arr = n_array_new(n_array_size(capreqs), NULL, NULL);
+    tn_array *arr = n_array_new(n_tuple_size(capreqs), NULL, NULL);
 
-    for (int i=0; i < n_array_size(capreqs); i++) {
-        struct capreq *cr = n_array_nth(capreqs, i);
+    for (int i=0; i < n_tuple_size(capreqs); i++) {
+        struct capreq *cr = n_tuple_nth(capreqs, i);
         if (pkg_eq_capreq(pkg, cr))
             continue;
 
@@ -379,8 +379,6 @@ void pkg_store_fl(const struct pkg *pkg, tn_buf *nbuf,
 int pkg_store(const struct pkg *pkg, tn_buf *nbuf, tn_array *exclpath,
               tn_array *depdirs, unsigned flags)
 {
-    int ncaps;
-
     msgn(3, "storing %s", pkg_id(pkg));
 
     if ((flags & PKGSTORE_NOEVR) == 0) {
@@ -408,21 +406,18 @@ int pkg_store(const struct pkg *pkg, tn_buf *nbuf, tn_array *exclpath,
     pkg_store_bintag(PKG_STORETAG_BINF, nbuf);
     pkg_store_fields(nbuf, pkg, flags);
 
-    if (pkg->caps && n_array_size(pkg->caps)) {
-        store_capreq_array(pkg, pkg->caps, PKG_STORETAG_CAPS, nbuf);
-    }
+    /* what is stored is filtered there; nothing left stores nothing */
+    if (pkg->caps)
+        store_capreqs(pkg, pkg->caps, PKG_STORETAG_CAPS, nbuf);
 
-    if (pkg->reqs && (ncaps = capreq_arr_store_n(pkg->reqs))) {
-        store_capreq_array(pkg, pkg->reqs, PKG_STORETAG_REQS, nbuf);
-    }
+    if (pkg->reqs)
+        store_capreqs(pkg, pkg->reqs, PKG_STORETAG_REQS, nbuf);
 
-    if (pkg->sugs && (ncaps = capreq_arr_store_n(pkg->sugs))) {
-        store_capreq_array(pkg, pkg->sugs, PKG_STORETAG_SUGS, nbuf);
-    }
+    if (pkg->sugs)
+        store_capreqs(pkg, pkg->sugs, PKG_STORETAG_SUGS, nbuf);
 
-    if (pkg->cnfls && (ncaps = capreq_arr_store_n(pkg->cnfls))) {
-        store_capreq_array(pkg, pkg->cnfls, PKG_STORETAG_CNFLS, nbuf);
-    }
+    if (pkg->cnfls)
+        store_capreqs(pkg, pkg->cnfls, PKG_STORETAG_CNFLS, nbuf);
 
     //mem_info(-10, "before fl");
     pkg_store_fl(pkg, nbuf, exclpath, depdirs, flags);

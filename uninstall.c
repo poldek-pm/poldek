@@ -91,8 +91,8 @@ tn_array *get_orphanedby_pkg(struct uninstall_ctx *uctx, struct pkg *pkg)
                           uctx->unpkgs, ldflags, 0);
 
     if (pkg->caps)
-        for (i=0; i < n_array_size(pkg->caps); i++) {
-            struct capreq *cap = n_array_nth(pkg->caps, i);
+        for (i=0; i < n_tuple_size(pkg->caps); i++) {
+            struct capreq *cap = n_tuple_nth(pkg->caps, i);
             pkgdb_q_what_requires(uctx->db, orphans, cap,
                                   uctx->unpkgs, ldflags, 0);
         }
@@ -137,8 +137,8 @@ static int pkg_leave_orphans(struct uninstall_ctx *uctx, struct pkg *pkg)
         goto l_yes;
 
     if (pkg->caps)
-        for (i=0; i < n_array_size(pkg->caps); i++) {
-            struct capreq *cap = n_array_nth(pkg->caps, i);
+        for (i=0; i < n_tuple_size(pkg->caps); i++) {
+            struct capreq *cap = n_tuple_nth(pkg->caps, i);
             if (pkgdb_q_is_required(uctx->db, cap, exclude))
                 goto l_yes;
         }
@@ -186,8 +186,8 @@ int process_pkg_rev_orphans(int indent, struct uninstall_ctx *uctx,
     /* found for an earlier req or being removed: not loaded again */
     seen = n_array_dup(uctx->unpkgs, (tn_fn_dup)pkg_link);
 
-    for (i=0; i < n_array_size(pkg->reqs); i++) {
-        struct capreq *req = n_array_nth(pkg->reqs, i);
+    for (i=0; i < n_tuple_size(pkg->reqs); i++) {
+        struct capreq *req = n_tuple_nth(pkg->reqs, i);
         tn_array *provs = NULL;
 
         /* only what meets req: the right version, the owners of a path */
