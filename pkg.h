@@ -34,7 +34,6 @@ struct pkgdir;                  /* defined in pkgdir/pkgdir.h */
 #define PKG_HAS_SRCFN       (1 << 4) /* set source package filename? */
 #define PKG_HAS_PKGUINF     (1 << 5) /* loaded user-level info (pkgu.c) */
 #define PKG_HAS_ALLFILES    (1 << 6) /* loaded all files */
-#define PKG_HAS_SELFCAP     (1 << 7) /* name = e:v-r cap */
 
 #define PKG_HELD            (1 << 12) /* non upgradable */
 #define PKG_IGNORED         (1 << 13) /* invisible      */
@@ -306,9 +305,6 @@ EXPORT const char *pkg_group(const struct pkg *pkg);
 EXPORT char *pkg_strsize(char *buf, int size, const struct pkg *pkg);
 EXPORT char *pkg_strbtime(char *buf, int size, const struct pkg *pkg);
 EXPORT char *pkg_stritime(char *buf, int size, const struct pkg *pkg);
-/* add self name-evr to caps; deprecated: caps do not hold it, pkg_cap_iter
-   yields it */
-EXPORT int pkg_add_selfcap(struct pkg *pkg);
 
 #ifndef SWIG
 EXPORT tn_array *pkgs_array_new(int size);

@@ -471,7 +471,7 @@ tn_array *pm_pset_ldhdr_capreqs(tn_array *arr, void *hdr, int crtype)
     }
 
     /* an rpm header has it in Provides; caps do not hold it */
-    if (crtype == PMCAP_CAP && (pkg->flags & PKG_HAS_SELFCAP) == 0) {
+    if (crtype == PMCAP_CAP) {
         struct capreq *selfcap = capreq_new(NULL, pkg->name, pkg->epoch,
                                             pkg->ver, pkg->rel, REL_EQ, 0);
         if (selfcap)

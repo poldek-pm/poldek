@@ -42,12 +42,8 @@ struct pkg_cap_iter {
 };
 
 
-/* caps do not hold it, unless pkg_add_selfcap() put it there */
-static int iter_makes_selfcap(const struct pkg_cap_iter *it)
-{
-    return (it->pkg->flags & PKG_HAS_SELFCAP) == 0;
-}
-
+/* caps do not hold it; NULL only for a version set after pkg_new_ext(),
+   which refuses one capreq_new() would not take */
 static struct capreq *new_selfcap(const struct pkg *pkg)
 {
     return capreq_new(NULL, pkg->name, pkg->epoch, pkg->ver, pkg->rel,
@@ -92,11 +88,9 @@ const struct capreq *pkg_cap_iter_get(struct pkg_cap_iter *it)
 
     if (it->ncap < 0) {
         it->ncap = 0;
-        if (iter_makes_selfcap(it)) {
-            it->cap = new_selfcap(pkg);
-            if (it->cap)
-                return it->cap;
-        }
+        it->cap = new_selfcap(pkg);
+        if (it->cap)
+            return it->cap;
     }
 
     if (pkg->caps && it->ncap < n_array_size(pkg->caps)) {
@@ -130,7 +124,7 @@ int pkg_cap_iter_size(const struct pkg_cap_iter *it)
     int n = it->pkg->caps ? n_array_size(it->pkg->caps) : 0;
 
     n_assert(it->flags & PKG_CAP_ITER_NOFL); /* files are not counted */
-    return iter_makes_selfcap(it) ? n + 1 : n;
+    return n + 1;
 }
 
 const struct capreq *pkg_cap_iter_nth(struct pkg_cap_iter *it, int i)
@@ -143,18 +137,15 @@ const struct capreq *pkg_cap_iter_nth(struct pkg_cap_iter *it, int i)
         it->cap = NULL;
     }
 
-    if (iter_makes_selfcap(it)) {
-        if (i == 0) {
-            it->cap = new_selfcap(it->pkg);
-            return it->cap;
-        }
-        i--;
+    if (i == 0) {
+        it->cap = new_selfcap(it->pkg);
+        return it->cap;
     }
 
-    if (it->pkg->caps == NULL || i >= n_array_size(it->pkg->caps))
+    if (it->pkg->caps == NULL || i > n_array_size(it->pkg->caps))
         return NULL;
 
-    return n_array_nth(it->pkg->caps, i);
+    return n_array_nth(it->pkg->caps, i - 1);
 }
 
 

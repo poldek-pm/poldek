@@ -51,6 +51,7 @@ END_TEST
    be made */
 START_TEST(test_pkg_new_vr_limit) {
     char version[CAPREQ_VR_MAX + 1];
+    struct pkg_cap_iter *it;
     struct pkg *pkg;
 
     memset(version, '1', sizeof(version) - 1);
@@ -60,8 +61,9 @@ START_TEST(test_pkg_new_vr_limit) {
     version[CAPREQ_VR_MAX - 1] = '\0';
     pkg = pkg_new("a", 1, version, "1", "noarch", "linux");
     expect_notnull(pkg);
-    pkg_add_selfcap(pkg);
-    expect_int(n_array_size(pkg->caps), 1);
+    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
+    expect_notnull(pkg_cap_iter_nth(it, 0));
+    pkg_cap_iter_free(it);
     pkg_free(pkg);
 }
 END_TEST
@@ -194,10 +196,11 @@ START_TEST(test_clone_short) {
 }
 END_TEST
 
-/* a version too long for a capability, set after pkg_new(): no NULL goes
-   into caps or cnfls */
+/* a version too long for a capability, set after pkg_new(): no selfcap
+   is yielded, no NULL goes into cnfls */
 START_TEST(test_pkg_long_version_set_later) {
     char version[CAPREQ_VR_MAX + 1];
+    struct pkg_cap_iter *it;
     struct pkg *pkg, *cpkg;
     struct capreq *req;
 
@@ -211,8 +214,10 @@ START_TEST(test_pkg_long_version_set_later) {
     pkg->ver = version;
     cpkg->ver = version;
 
-    expect_int(pkg_add_selfcap(pkg), 0);
-    expect_int(n_array_size(pkg->caps), 0);
+    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
+    expect_null(pkg_cap_iter_get(it));
+    expect_null(pkg_cap_iter_nth(it, 0));
+    pkg_cap_iter_free(it);
 
     pkg->cnfls = capreq_arr_new(0);
     expect_int(pkg_add_pkgcnfl(pkg, cpkg, 0), 0);
@@ -249,15 +254,6 @@ START_TEST(test_pkg_cap_iter_selfcap) {
     expect_str(capreq_name(pkg_cap_iter_nth(it, 1)), "x");
     expect_null(pkg_cap_iter_nth(it, 2));
     expect_str(capreq_name(pkg_cap_iter_nth(it, 0)), "a");
-    pkg_cap_iter_free(it);
-
-    pkg_add_selfcap(pkg);               /* deprecated: then caps have it */
-    expect_int(n_array_size(pkg->caps), 2);
-    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
-    expect_notnull(pkg_cap_iter_get(it));
-    expect_notnull(pkg_cap_iter_get(it));
-    expect_null(pkg_cap_iter_get(it));
-    expect_int(pkg_cap_iter_size(it), 2);
     pkg_cap_iter_free(it);
     pkg_free(pkg);
 }
