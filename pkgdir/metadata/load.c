@@ -24,6 +24,7 @@
 
 #include "config.h"
 #include "pkg.h"
+#include "pkg_intern.h"
 #include "pkgu.h"
 #include "pkgroup.h"
 #include "capreq.h"
@@ -368,6 +369,7 @@ l_skip_end:
             n_array_sort(pkg.caps); /* files are pushed to it too */
 
         rpkg->caps = pkg.caps;
+        pkg__remove_selfcap(rpkg);
         rpkg->reqs = pkg.reqs;
         rpkg->cnfls = pkg.cnfls;
         rpkg->sugs = pkg.sugs;

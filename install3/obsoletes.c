@@ -421,6 +421,16 @@ static int is_required_name(struct i3ctx *ictx, const char *name)
     return ictx->reqnames == NULL || n_hash_exists(ictx->reqnames, name);
 }
 
+/* dbpkg's own name = e:v-r is not among its caps */
+static int dbpkg_provides_cap(const struct pkg *dbpkg,
+                              const struct capreq *cap)
+{
+    if (pkg_eq_capreq(dbpkg, cap))
+        return 1;
+
+    return dbpkg->caps && n_array_bsearch(dbpkg->caps, cap) != NULL;
+}
+
 /* caps and files pkg provides and dbpkg, the package it replaces, did not,
    and some installed package may require; requirers are looked up by name,
    so a name already in caps is not added again */
@@ -438,7 +448,7 @@ static void push_added_caps(struct i3ctx *ictx, tn_array **caps,
                 continue;
 
         } else if (!is_requireable_cap(capreq_name(cap)) ||
-                   (dbpkg->caps && n_array_bsearch(dbpkg->caps, cap))) {
+                   dbpkg_provides_cap(dbpkg, cap)) {
             continue;
         }
 

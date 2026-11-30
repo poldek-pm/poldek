@@ -306,7 +306,8 @@ EXPORT const char *pkg_group(const struct pkg *pkg);
 EXPORT char *pkg_strsize(char *buf, int size, const struct pkg *pkg);
 EXPORT char *pkg_strbtime(char *buf, int size, const struct pkg *pkg);
 EXPORT char *pkg_stritime(char *buf, int size, const struct pkg *pkg);
-/* add self name-evr to caps */
+/* add self name-evr to caps; deprecated: caps do not hold it, pkg_cap_iter
+   yields it */
 EXPORT int pkg_add_selfcap(struct pkg *pkg);
 
 #ifndef SWIG
@@ -320,9 +321,18 @@ EXPORT tn_buf *pkgs_array_join(tn_array *pkgs, tn_buf *nbuf, const char *sep);
 
 /* caps & reqs iterators */
 
-EXPORT struct pkg_cap_iter *pkg_cap_iter_new(struct pkg *pkg);
+/* the selfcap (name = e:v-r) first, then caps and files */
+EXPORT struct pkg_cap_iter *pkg_cap_iter_new(const struct pkg *pkg);
+
+#define PKG_CAP_ITER_NOFL  (1 << 0) /* without the files */
+EXPORT struct pkg_cap_iter *pkg_cap_iter_new_ex(const struct pkg *pkg, unsigned flags);
 EXPORT void pkg_cap_iter_free(struct pkg_cap_iter *it);
 EXPORT const struct capreq *pkg_cap_iter_get(struct pkg_cap_iter *it);
+
+/* by index, PKG_CAP_ITER_NOFL only; _nth() does not move _get(), its
+   capreq lives until the next call */
+EXPORT int pkg_cap_iter_size(const struct pkg_cap_iter *it);
+EXPORT const struct capreq *pkg_cap_iter_nth(struct pkg_cap_iter *it, int i);
 
 
 #define PKG_ITER_REQIN  (1 << 0) /* Requires + Requires(pre) */

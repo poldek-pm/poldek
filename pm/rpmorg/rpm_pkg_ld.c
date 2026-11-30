@@ -24,6 +24,7 @@
 #include "log.h"
 #include "capreq.h"
 #include "pkg.h"
+#include "pkg_intern.h"
 #include "pkgu.h"
 #include "pkgfl.h"
 #include "depdirs.h"
@@ -578,8 +579,10 @@ struct pkg *pm_rpm_ldhdr(tn_alloc *na, Header h, const char *fname, unsigned fsi
 
     msg(4, "ld %s\n", pkg_id(pkg));
 
-    if (ldflags & PKG_LDCAPS)
+    if (ldflags & PKG_LDCAPS) {
         pkg->caps = load_capreqs(na, NULL, h, pkg, PMCAP_CAP);
+        pkg__remove_selfcap(pkg);
+    }
 
     if (ldflags & PKG_LDREQS) {
         pkg->reqs = load_capreqs(na, NULL, h, pkg, PMCAP_REQ);

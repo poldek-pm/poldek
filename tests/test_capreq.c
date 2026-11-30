@@ -7,6 +7,7 @@
 #include "test.h"
 #include "capreq_intern.h"
 #include "poldek_intern.h"
+#include "pkg_intern.h"
 #include <tndb/tndb.h>
 
 /* pkgdir/pndir/pndir.h, which takes -Ipkgdir */
@@ -226,7 +227,63 @@ START_TEST(test_pkg_long_version_set_later) {
 }
 END_TEST
 
+/* caps do not hold the selfcap: the iterator yields it first, once */
+START_TEST(test_pkg_cap_iter_selfcap) {
+    struct pkg *pkg = pkg_new("a", 1, "2", "3", "noarch", "linux");
+    struct pkg_cap_iter *it;
+    const struct capreq *cap;
+
+    pkg->caps = capreq_arr_new(1);
+    n_array_push(pkg->caps, capreq_new(NULL, "x", 0, NULL, NULL, 0, 0));
+
+    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
+    expect_notnull(cap = pkg_cap_iter_get(it));
+    expect_str(capreq_snprintf_s(cap), "a = 1:2-3");
+    fail_unless(pkg_eq_capreq(pkg, cap), "not the selfcap");
+    expect_notnull(cap = pkg_cap_iter_get(it));
+    expect_str(capreq_name(cap), "x");
+    expect_null(pkg_cap_iter_get(it));
+
+    expect_int(pkg_cap_iter_size(it), 2);
+    expect_str(capreq_snprintf_s(pkg_cap_iter_nth(it, 0)), "a = 1:2-3");
+    expect_str(capreq_name(pkg_cap_iter_nth(it, 1)), "x");
+    expect_null(pkg_cap_iter_nth(it, 2));
+    expect_str(capreq_name(pkg_cap_iter_nth(it, 0)), "a");
+    pkg_cap_iter_free(it);
+
+    pkg_add_selfcap(pkg);               /* deprecated: then caps have it */
+    expect_int(n_array_size(pkg->caps), 2);
+    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
+    expect_notnull(pkg_cap_iter_get(it));
+    expect_notnull(pkg_cap_iter_get(it));
+    expect_null(pkg_cap_iter_get(it));
+    expect_int(pkg_cap_iter_size(it), 2);
+    pkg_cap_iter_free(it);
+    pkg_free(pkg);
+}
+END_TEST
+
+/* the selfcap rpm adds to Provides is dropped as a package is loaded */
+START_TEST(test_pkg_remove_selfcap) {
+    struct pkg *pkg = pkg_new("a", 0, "1", "1", "noarch", "linux");
+
+    pkg->caps = capreq_arr_new(2);
+    n_array_push(pkg->caps, capreq_new(NULL, "a", 0, "1", "1", REL_EQ, 0));
+    n_array_push(pkg->caps, capreq_new(NULL, "a", 0, "0", "1", REL_EQ, 0));
+    pkg__remove_selfcap(pkg);
+    expect_int(n_array_size(pkg->caps), 1);
+    expect_str(capreq_snprintf_s(n_array_nth(pkg->caps, 0)), "a = 0-1");
+
+    n_array_clean(pkg->caps);
+    n_array_push(pkg->caps, capreq_new(NULL, "a", 0, "1", "1", REL_EQ, 0));
+    pkg__remove_selfcap(pkg);
+    expect_null(pkg->caps);
+    pkg_free(pkg);
+}
+END_TEST
+
 NTEST_RUNNER("capreq", test_new_vr_limit, test_pkg_new_vr_limit,
+             test_pkg_cap_iter_selfcap, test_pkg_remove_selfcap,
              test_pkg_new_nevra_limit, test_pkg_new_arch_limit,
              test_clone_long_name, test_clone_long_version,
              test_clone_long_evr, test_clone_short,

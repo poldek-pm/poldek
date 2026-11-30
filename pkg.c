@@ -36,6 +36,7 @@
 #include "pkgfl.h"
 #include "pkgu.h"
 #include "pkg.h"
+#include "pkg_intern.h"
 #include "pkgdir/pkgdir.h"
 #include "pkgroup.h"
 #include "pkgcmp.h"
@@ -492,6 +493,20 @@ void pkg_free(struct pkg *pkg)
     n_free(pkg);
 }
 
+
+void pkg__remove_selfcap(struct pkg *pkg)
+{
+    if (pkg->caps == NULL)
+        return;
+
+    for (int i = n_array_size(pkg->caps) - 1; i >= 0; i--) {
+        if (pkg_eq_capreq(pkg, n_array_nth(pkg->caps, i)))
+            n_array_remove_nth(pkg->caps, i);
+    }
+
+    if (n_array_size(pkg->caps) == 0)
+        n_array_cfree(&pkg->caps);
+}
 
 int pkg_add_selfcap(struct pkg *pkg)
 {
