@@ -316,6 +316,26 @@ testIndexWithoutPackageInfo()
     assertEquals "desc -L failed ($out)" "$?" "0"
 }
 
+# Provides start with the package itself, as rpm shows them, whether the
+# source is an index (which does not store it) or the packages (whose header
+# has it)
+testLsQueryFormatProvidesSelf()
+{
+    skip_if_rpm_testing_off && return
+
+    build a -p x
+    index
+
+    out=$($POLDEK -q ls --qf '[%{PROVIDES}=%{PROVIDEVERSION} ]\n' a)
+    assertEquals "ls --qf failed ($out)" "$?" "0"
+    assertEquals "pndir provides ($out)" "a=1-1 x= " "$out"
+
+    out=$($RAW_POLDEK -q --st dir -s $REPO --skip-installed \
+              ls --qf '[%{PROVIDES}=%{PROVIDEVERSION} ]\n' a)
+    assertEquals "ls --qf failed ($out)" "$?" "0"
+    assertEquals "dir provides ($out)" "a=1-1 x= " "$out"
+}
+
 # an alias that replaces another one is what its own line makes it: with
 # parameters, of the shell only (an external command) or neither
 testAliasRedefined()

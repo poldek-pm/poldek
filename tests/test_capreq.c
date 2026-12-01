@@ -7,6 +7,7 @@
 #include "test.h"
 #include "capreq_intern.h"
 #include "poldek_intern.h"
+#include "pkg_intern.h"
 #include <tndb/tndb.h>
 
 /* pkgdir/pndir/pndir.h, which takes -Ipkgdir */
@@ -50,6 +51,7 @@ END_TEST
    be made */
 START_TEST(test_pkg_new_vr_limit) {
     char version[CAPREQ_VR_MAX + 1];
+    struct pkg_cap_iter *it;
     struct pkg *pkg;
 
     memset(version, '1', sizeof(version) - 1);
@@ -59,8 +61,9 @@ START_TEST(test_pkg_new_vr_limit) {
     version[CAPREQ_VR_MAX - 1] = '\0';
     pkg = pkg_new("a", 1, version, "1", "noarch", "linux");
     expect_notnull(pkg);
-    pkg_add_selfcap(pkg);
-    expect_int(n_array_size(pkg->caps), 1);
+    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
+    expect_notnull(pkg_cap_iter_nth(it, 0));
+    pkg_cap_iter_free(it);
     pkg_free(pkg);
 }
 END_TEST
@@ -193,10 +196,11 @@ START_TEST(test_clone_short) {
 }
 END_TEST
 
-/* a version too long for a capability, set after pkg_new(): no NULL goes
-   into caps or cnfls */
+/* a version too long for a capability, set after pkg_new(): no selfcap
+   is yielded, no NULL goes into cnfls */
 START_TEST(test_pkg_long_version_set_later) {
     char version[CAPREQ_VR_MAX + 1];
+    struct pkg_cap_iter *it;
     struct pkg *pkg, *cpkg;
     struct capreq *req;
 
@@ -210,8 +214,10 @@ START_TEST(test_pkg_long_version_set_later) {
     pkg->ver = version;
     cpkg->ver = version;
 
-    expect_int(pkg_add_selfcap(pkg), 0);
-    expect_int(n_array_size(pkg->caps), 0);
+    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
+    expect_null(pkg_cap_iter_get(it));
+    expect_null(pkg_cap_iter_nth(it, 0));
+    pkg_cap_iter_free(it);
 
     pkg->cnfls = capreq_arr_new(0);
     expect_int(pkg_add_pkgcnfl(pkg, cpkg, 0), 0);
@@ -226,7 +232,50 @@ START_TEST(test_pkg_long_version_set_later) {
 }
 END_TEST
 
+/* caps do not hold the selfcap: the iterator yields it first, once */
+START_TEST(test_pkg_cap_iter_selfcap) {
+    struct pkg *pkg = pkg_new("a", 1, "2", "3", "noarch", "linux");
+    struct pkg_cap_iter *it;
+    const struct capreq *cap;
+
+    pkg->caps = capreq_arr_new(1);
+    n_array_push(pkg->caps, capreq_new(NULL, "x", 0, NULL, NULL, 0, 0));
+
+    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
+    expect_notnull(cap = pkg_cap_iter_get(it));
+    expect_str(capreq_snprintf_s(cap), "a = 1:2-3");
+    fail_unless(pkg_eq_capreq(pkg, cap), "not the selfcap");
+    expect_notnull(cap = pkg_cap_iter_get(it));
+    expect_str(capreq_name(cap), "x");
+    expect_null(pkg_cap_iter_get(it));
+
+    expect_str(capreq_snprintf_s(pkg_cap_iter_nth(it, 0)), "a = 1:2-3");
+    expect_str(capreq_name(pkg_cap_iter_nth(it, 1)), "x");
+    expect_null(pkg_cap_iter_nth(it, 2));
+    expect_str(capreq_name(pkg_cap_iter_nth(it, 0)), "a");
+    pkg_cap_iter_free(it);
+    pkg_free(pkg);
+}
+END_TEST
+
+/* the selfcap rpm adds to Provides, which the loaders skip */
+START_TEST(test_pkg_is_selfcap) {
+    struct pkg *pkg = pkg_new("a", 1, "2", "3", "noarch", "linux");
+
+    expect_int(pkg__is_selfcap(pkg, "a", 1, "2", "3", REL_EQ), 1);
+    expect_int(pkg__is_selfcap(pkg, "b", 1, "2", "3", REL_EQ), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 0, "2", "3", REL_EQ), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, "1", "3", REL_EQ), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, "2", "1", REL_EQ), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, "2", "3", REL_EQ | REL_GT), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, "2", NULL, REL_EQ), 0);
+    expect_int(pkg__is_selfcap(pkg, "a", 1, NULL, NULL, 0), 0);
+    pkg_free(pkg);
+}
+END_TEST
+
 NTEST_RUNNER("capreq", test_new_vr_limit, test_pkg_new_vr_limit,
+             test_pkg_cap_iter_selfcap, test_pkg_is_selfcap,
              test_pkg_new_nevra_limit, test_pkg_new_arch_limit,
              test_clone_long_name, test_clone_long_version,
              test_clone_long_evr, test_clone_short,

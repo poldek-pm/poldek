@@ -312,7 +312,6 @@ static struct pkg *load_pkg(tn_alloc *na, struct pkgdb *db,
 
     if ((pkg = db->_ctx->mod->hdr_ld(na, dbrec->hdr, NULL, 0, ldflags))) {
         pkg->recno = dbrec->recno;
-        pkg_add_selfcap(pkg);
         pkg->flags |= PKG_DBPKG;
     }
 

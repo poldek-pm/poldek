@@ -24,6 +24,7 @@
 
 #include "config.h"
 #include "pkg.h"
+#include "pkg_intern.h"
 #include "pkgu.h"
 #include "pkgroup.h"
 #include "capreq.h"
@@ -147,8 +148,9 @@ tn_hash *metadata_load_repomd(const char *path)
 }
 
 //<rpm:entry name="glibc-devel" flags="LT" epoch="0" ver="2.2.3", rel="foo" pri="1" />
+/* self: the package whose Provides these are, or NULL */
 static tn_array *load_caps(tn_alloc *na, tn_array *arr, xmlNode *node,
-                           unsigned cr_flags)
+                           unsigned cr_flags, const struct pkg *self)
 {
     if (arr == NULL)
         arr = capreq_arr_new(0);
@@ -184,6 +186,10 @@ static tn_array *load_caps(tn_alloc *na, tn_array *arr, xmlNode *node,
             else if (n_str_eq(flags, "LT")) relflags = REL_LT;
             else if (n_str_eq(flags, "GT")) relflags = REL_GT;
         }
+
+        /* caps do not hold it, pkg_cap_iter yields it */
+        if (self && pkg__is_selfcap(self, n, epoch, v, r, relflags))
+            goto l_continue;
 
         cr = capreq_new(na, n, epoch, v, r, relflags, cr_flags);
         if (cr)
@@ -282,28 +288,28 @@ static struct pkg *load_package(tn_alloc *na, struct pkgroup_idx *pkgroups,
             xmlNode *n = NULL;
             for (n = node->children; n; n = n->next) {
                 if (x_node_eq(n, "provides"))
-                    pkg.caps = load_caps(na, pkg.caps, n, 0);
+                    pkg.caps = load_caps(na, pkg.caps, n, 0, &pkg);
 
                 else if (x_node_eq(n, "requires"))
-                    pkg.reqs = load_caps(na, NULL, n, 0);
+                    pkg.reqs = load_caps(na, NULL, n, 0, NULL);
 
                 else if (x_node_eq(n, "conflicts"))
-                    pkg.cnfls = load_caps(na, pkg.cnfls, n, 0);
+                    pkg.cnfls = load_caps(na, pkg.cnfls, n, 0, NULL);
 
                 else if (x_node_eq(n, "obsoletes"))
-                    pkg.cnfls = load_caps(na, pkg.cnfls, n, CAPREQ_OBCNFL);
+                    pkg.cnfls = load_caps(na, pkg.cnfls, n, CAPREQ_OBCNFL, NULL);
 
                 else if (x_node_eq(n, "recommends"))
-                    pkg.sugs = load_caps(na, pkg.sugs, n, 0);
+                    pkg.sugs = load_caps(na, pkg.sugs, n, 0, NULL);
 
                 else if (x_node_eq(n, "suggests"))
-                    pkg.sugs = load_caps(na, pkg.sugs, n, CAPREQ_VRYWEAK);
+                    pkg.sugs = load_caps(na, pkg.sugs, n, CAPREQ_VRYWEAK, NULL);
 
                 else if (x_node_eq(n, "supplements"))
-                    pkg.revreqs = load_caps(na, pkg.revreqs, n, 0);
+                    pkg.revreqs = load_caps(na, pkg.revreqs, n, 0, NULL);
 
                 else if (x_node_eq(n, "enhances"))
-                    pkg.revreqs = load_caps(na, pkg.revreqs, n, CAPREQ_VRYWEAK);
+                    pkg.revreqs = load_caps(na, pkg.revreqs, n, CAPREQ_VRYWEAK, NULL);
 
                 else if (x_node_eq(n, "file")) {
                     char *path = (char *) xmlNodeGetContent(n);

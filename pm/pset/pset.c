@@ -470,8 +470,16 @@ tn_array *pm_pset_ldhdr_capreqs(tn_array *arr, void *hdr, int crtype)
             n_die("%d: unknown type (internal error)", crtype);
     }
 
+    /* an rpm header has it in Provides; caps do not hold it */
+    if (crtype == PMCAP_CAP) {
+        struct capreq *selfcap = capreq_new(NULL, pkg->name, pkg->epoch,
+                                            pkg->ver, pkg->rel, REL_EQ, 0);
+        if (selfcap)
+            n_array_push(arr, selfcap);
+    }
+
     if (crs == NULL)
-        return NULL;
+        return crtype == PMCAP_CAP && n_array_size(arr) ? arr : NULL;
 
     for (i=0; i < n_array_size(crs); i++) {
         struct capreq *cr = n_array_nth(crs, i);

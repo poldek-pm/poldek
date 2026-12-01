@@ -36,6 +36,7 @@
 #include "pkgfl.h"
 #include "pkgu.h"
 #include "pkg.h"
+#include "pkg_intern.h"
 #include "pkgdir/pkgdir.h"
 #include "pkgroup.h"
 #include "pkgcmp.h"
@@ -493,50 +494,17 @@ void pkg_free(struct pkg *pkg)
 }
 
 
-int pkg_add_selfcap(struct pkg *pkg)
+int pkg__is_selfcap(const struct pkg *pkg, const char *name, int32_t epoch,
+                    const char *ver, const char *rel, unsigned relflags)
 {
-    struct capreq *selfcap;
-    int i, has = 0;
-
-    if (pkg->flags & PKG_HAS_SELFCAP)
-        return 1;
-
-    if (pkg->caps == NULL) {
-        pkg->caps = capreq_arr_new(0);
-
-    } else if ((i = capreq_arr_find(pkg->caps, pkg->name)) != -1) {
-        for (; i < n_array_size(pkg->caps); i++) {
-            struct capreq *cap = n_array_nth(pkg->caps, i);
-
-            if (n_str_ne(capreq_name(cap), pkg->name))
-                break;
-
-            if (pkg_eq_capreq(pkg, cap)) {
-                has = 1;
-                break;
-            }
-        }
-    }
-
-    pkg->flags |= PKG_HAS_SELFCAP;
-
-    if (has == 1) {
-        n_array_uniq(pkg->caps);
-        return 1;
-    }
-
-    /* NULL only if pkg->ver and pkg->rel were changed after pkg_new_ext(),
-       which refuses a version capreq_new() would not take */
-    selfcap = capreq_new(pkg->na, pkg->name, pkg->epoch, pkg->ver, pkg->rel,
-                         REL_EQ, 0);
-    if (selfcap == NULL)
+    if ((relflags & REL_ALL) != REL_EQ || pkg->epoch != epoch)
         return 0;
 
-    n_array_push(pkg->caps, selfcap);
-    n_array_isort(pkg->caps);
-    n_array_uniq(pkg->caps);
+    if (ver == NULL || rel == NULL || pkg->ver == NULL || pkg->rel == NULL)
+        return 0;
 
-    return 1;
+    return n_str_eq(pkg->name, name) && n_str_eq(pkg->ver, ver) &&
+        n_str_eq(pkg->rel, rel);
 }
 
 /* RET: bool, true if cmprc matches relation */
@@ -687,7 +655,7 @@ int pkg_evr_match_req(const struct pkg *pkg, const struct capreq *req, unsigned 
 
     cap = capreq_new(NULL, pkg->name, pkg->epoch, pkg->ver, pkg->rel,
                      REL_EQ, 0);
-    if (cap == NULL)            /* see pkg_add_selfcap() */
+    if (cap == NULL)            /* a version set after pkg_new_ext() */
         return 0;
 
     if (flags & (POLDEK_MA_PROMOTE_VERSION | POLDEK_MA_PROMOTE_EPOCH)) {
@@ -1036,7 +1004,7 @@ int pkg_add_pkgcnfl(struct pkg *pkg, struct pkg *cpkg, int isbastard)
                           cpkg->rel, REL_EQ,
                           (isbastard ? CAPREQ_BASTARD : 0));
 
-        if (cnfl) {             /* see pkg_add_selfcap() */
+        if (cnfl) {             /* NULL: a version set after pkg_new_ext() */
             n_array_push(pkg->cnfls, cnfl);
             n_array_sort(pkg->cnfls);
         }
