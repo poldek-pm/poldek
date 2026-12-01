@@ -327,7 +327,6 @@ EXPORT const struct capreq *pkg_cap_iter_get(struct pkg_cap_iter *it);
 
 /* by index, PKG_CAP_ITER_NOFL only; _nth() does not move _get(), its
    capreq lives until the next call */
-EXPORT int pkg_cap_iter_size(const struct pkg_cap_iter *it);
 EXPORT const struct capreq *pkg_cap_iter_nth(struct pkg_cap_iter *it, int i);
 
 

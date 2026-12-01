@@ -119,14 +119,6 @@ const struct capreq *pkg_cap_iter_get(struct pkg_cap_iter *it)
 }
 
 
-int pkg_cap_iter_size(const struct pkg_cap_iter *it)
-{
-    int n = it->pkg->caps ? n_array_size(it->pkg->caps) : 0;
-
-    n_assert(it->flags & PKG_CAP_ITER_NOFL); /* files are not counted */
-    return n + 1;
-}
-
 const struct capreq *pkg_cap_iter_nth(struct pkg_cap_iter *it, int i)
 {
     n_assert(it->flags & PKG_CAP_ITER_NOFL);

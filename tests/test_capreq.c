@@ -249,7 +249,6 @@ START_TEST(test_pkg_cap_iter_selfcap) {
     expect_str(capreq_name(cap), "x");
     expect_null(pkg_cap_iter_get(it));
 
-    expect_int(pkg_cap_iter_size(it), 2);
     expect_str(capreq_snprintf_s(pkg_cap_iter_nth(it, 0)), "a = 1:2-3");
     expect_str(capreq_name(pkg_cap_iter_nth(it, 1)), "x");
     expect_null(pkg_cap_iter_nth(it, 2));

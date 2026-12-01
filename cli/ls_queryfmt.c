@@ -943,14 +943,11 @@ static int get_tag_array_size(const struct lsqf_ent *ent, struct lsqf_pkgdata *p
 
 		case LSQF_TAG_PROVIDEFLAGS:
 		case LSQF_TAG_PROVIDES:
-		case LSQF_TAG_PROVIDEVERSION: {
-		    struct pkg_cap_iter *it;
-
-		    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
-		    size = pkg_cap_iter_size(it);
-		    pkg_cap_iter_free(it);
+		case LSQF_TAG_PROVIDEVERSION:
+		    size = 1;	/* the selfcap, pkg_cap_iter_nth()'s slot 0 */
+		    if (pkg->caps)
+			size += n_array_size(pkg->caps);
 		    break;
-		}
 
 		case LSQF_TAG_REQUIREFLAGS:
 		case LSQF_TAG_REQUIRES:
