@@ -448,7 +448,7 @@ struct pkg *pm_pset_ldhdr(tn_alloc *na, void *hdr, const char *fname,
 
 tn_array *pm_pset_ldhdr_capreqs(tn_array *arr, void *hdr, int crtype)
 {
-    tn_array *crs = NULL;
+    tn_tuple *crs = NULL;
     struct pkg *pkg = hdr;
     int i;
 
@@ -470,11 +470,19 @@ tn_array *pm_pset_ldhdr_capreqs(tn_array *arr, void *hdr, int crtype)
             n_die("%d: unknown type (internal error)", crtype);
     }
 
-    if (crs == NULL)
-        return NULL;
+    /* an rpm header has it in Provides; caps do not hold it */
+    if (crtype == PMCAP_CAP) {
+        struct capreq *selfcap = capreq_new(NULL, pkg->name, pkg->epoch,
+                                            pkg->ver, pkg->rel, REL_EQ, 0);
+        if (selfcap)
+            n_array_push(arr, selfcap);
+    }
 
-    for (i=0; i < n_array_size(crs); i++) {
-        struct capreq *cr = n_array_nth(crs, i);
+    if (crs == NULL)
+        return crtype == PMCAP_CAP && n_array_size(arr) ? arr : NULL;
+
+    for (i=0; i < n_tuple_size(crs); i++) {
+        struct capreq *cr = n_tuple_nth(crs, i);
         switch (crtype) {
             case PMCAP_CAP:
             case PMCAP_REQ:

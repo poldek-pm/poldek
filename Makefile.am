@@ -19,7 +19,7 @@ AM_CFLAGS = @AM_CFLAGS@
 
 POD2MAN   = @POD2MAN@
 
-libVERINFO         = 5:0:0
+libVERINFO         = 5:1:0
 lib_LTLIBRARIES    = libpoldek.la
 # unit tests link the objects directly: -fvisibility=hidden keeps the
 # internals they exercise out of libpoldek.so
@@ -38,7 +38,7 @@ libpoldek_core_la_SOURCES = \
 	  pm_hooks.c pm_hooks.h		\
 	  pkgmisc.c pkgmisc.h		\
 	  depdirs.c depdirs.h   	\
-	  pkg.c pkgiter.c pkg.h		\
+	  pkg.c pkgiter.c pkg.h pkg_intern.h \
 	  pkgcmp.c pkgcmp.h		\
 	  pkgu.c pkgu.h        		\
 	  pkgfl.c pkgfl.h		\

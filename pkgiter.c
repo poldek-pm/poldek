@@ -31,24 +31,39 @@
 #include "pkg.h"
 #include "pkgfl.h"
 
-/* caps, mean caps + owned files iterator */
+/* caps, mean selfcap + caps + owned files iterator */
 struct pkg_cap_iter {
-    struct pkg       *pkg;
-    struct capreq    *cap;
-    int              ncap;
+    const struct pkg *pkg;
+    struct capreq    *cap;      /* made here: the selfcap or a file */
+    unsigned         flags;
+    int              ncap;      /* -1: the selfcap is next */
     struct pkgfl_it  fit;
     int              fit_initialized;
 };
 
 
-struct pkg_cap_iter *pkg_cap_iter_new(struct pkg *pkg)
+/* caps do not hold it; NULL only for a version set after pkg_new_ext(),
+   which refuses one capreq_new() would not take */
+static struct capreq *new_selfcap(const struct pkg *pkg)
+{
+    return capreq_new(NULL, pkg->name, pkg->epoch, pkg->ver, pkg->rel,
+                      REL_EQ, 0);
+}
+
+struct pkg_cap_iter *pkg_cap_iter_new_ex(const struct pkg *pkg, unsigned flags)
 {
     struct pkg_cap_iter *it = n_calloc(sizeof(*it), 1);
     it->pkg = pkg;
-    it->ncap = 0;
+    it->flags = flags;
+    it->ncap = -1;
     it->cap = NULL;
     it->fit_initialized = 0;
     return it;
+}
+
+struct pkg_cap_iter *pkg_cap_iter_new(const struct pkg *pkg)
+{
+    return pkg_cap_iter_new_ex(pkg, 0);
 }
 
 void pkg_cap_iter_free(struct pkg_cap_iter *it)
@@ -61,22 +76,30 @@ void pkg_cap_iter_free(struct pkg_cap_iter *it)
 
 const struct capreq *pkg_cap_iter_get(struct pkg_cap_iter *it)
 {
+    const struct pkg *pkg = it->pkg;
     struct capreq *cap;
     const char *path;
     struct flfile *flfile = NULL;
-
-    if (it->pkg->caps && it->ncap < n_array_size(it->pkg->caps)) {
-        cap = n_array_nth(it->pkg->caps, it->ncap);
-        it->ncap++;
-        return cap;
-    }
 
     if (it->cap) {
         capreq_free(it->cap);
         it->cap = NULL;
     }
 
-    if (it->pkg->fl == NULL)
+    if (it->ncap < 0) {
+        it->ncap = 0;
+        it->cap = new_selfcap(pkg);
+        if (it->cap)
+            return it->cap;
+    }
+
+    if (pkg->caps && it->ncap < n_tuple_size(pkg->caps)) {
+        cap = n_tuple_nth(pkg->caps, it->ncap);
+        it->ncap++;
+        return cap;
+    }
+
+    if (pkg->fl == NULL || (it->flags & PKG_CAP_ITER_NOFL))
         return NULL;
 
     if (!it->fit_initialized) {
@@ -93,6 +116,27 @@ const struct capreq *pkg_cap_iter_get(struct pkg_cap_iter *it)
         it->cap = capreq_new(NULL, path, 0, NULL, NULL, 0, flags);
     }
     return it->cap;
+}
+
+const struct capreq *pkg_cap_iter_nth(struct pkg_cap_iter *it, int i)
+{
+    n_assert(it->flags & PKG_CAP_ITER_NOFL);
+    n_assert(i >= 0);
+
+    if (it->cap) {
+        capreq_free(it->cap);
+        it->cap = NULL;
+    }
+
+    if (i == 0) {
+        it->cap = new_selfcap(it->pkg);
+        return it->cap;
+    }
+
+    if (it->pkg->caps == NULL || i > n_tuple_size(it->pkg->caps))
+        return NULL;
+
+    return n_tuple_nth(it->pkg->caps, i - 1);
 }
 
 
@@ -140,8 +184,8 @@ const struct capreq *pkg_req_iter_get(struct pkg_req_iter *it)
 
     it->current_req_type = 0;   /* reset type */
 
-    if (it->pkg->reqs && it->nreq < n_array_size(it->pkg->reqs)) {
-        req = n_array_nth(it->pkg->reqs, it->nreq);
+    if (it->pkg->reqs && it->nreq < n_tuple_size(it->pkg->reqs)) {
+        req = n_tuple_nth(it->pkg->reqs, it->nreq);
         it->nreq++;
 
         if ((it->flags & PKG_ITER_REQUN) && !capreq_is_prereq_un(req))
@@ -160,8 +204,8 @@ const struct capreq *pkg_req_iter_get(struct pkg_req_iter *it)
     }
 
     if ((it->flags & PKG_ITER_REQSUG)) {
-        if (it->pkg->sugs && it->nsug < n_array_size(it->pkg->sugs)) {
-            req = n_array_nth(it->pkg->sugs, it->nsug);
+        if (it->pkg->sugs && it->nsug < n_tuple_size(it->pkg->sugs)) {
+            req = n_tuple_nth(it->pkg->sugs, it->nsug);
             it->current_req_type = PKG_ITER_REQSUG;
             it->nsug++;
 

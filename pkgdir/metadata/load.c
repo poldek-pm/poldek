@@ -24,6 +24,7 @@
 
 #include "config.h"
 #include "pkg.h"
+#include "pkg_intern.h"
 #include "pkgu.h"
 #include "pkgroup.h"
 #include "capreq.h"
@@ -147,8 +148,9 @@ tn_hash *metadata_load_repomd(const char *path)
 }
 
 //<rpm:entry name="glibc-devel" flags="LT" epoch="0" ver="2.2.3", rel="foo" pri="1" />
+/* self: the package whose Provides these are, or NULL */
 static tn_array *load_caps(tn_alloc *na, tn_array *arr, xmlNode *node,
-                           unsigned cr_flags)
+                           unsigned cr_flags, const struct pkg *self)
 {
     if (arr == NULL)
         arr = capreq_arr_new(0);
@@ -184,6 +186,10 @@ static tn_array *load_caps(tn_alloc *na, tn_array *arr, xmlNode *node,
             else if (n_str_eq(flags, "LT")) relflags = REL_LT;
             else if (n_str_eq(flags, "GT")) relflags = REL_GT;
         }
+
+        /* caps do not hold it, pkg_cap_iter yields it */
+        if (self && pkg__is_selfcap(self, n, epoch, v, r, relflags))
+            goto l_continue;
 
         cr = capreq_new(na, n, epoch, v, r, relflags, cr_flags);
         if (cr)
@@ -224,6 +230,8 @@ static struct pkg *load_package(tn_alloc *na, struct pkgroup_idx *pkgroups,
                                 xmlNode *node)
 {
     struct pkg pkg, *rpkg = NULL;
+    tn_array *caps = NULL, *reqs = NULL, *cnfls = NULL, *sugs = NULL,
+        *revreqs = NULL;
     char *arch = NULL;
 
     struct uinfo {
@@ -282,36 +290,36 @@ static struct pkg *load_package(tn_alloc *na, struct pkgroup_idx *pkgroups,
             xmlNode *n = NULL;
             for (n = node->children; n; n = n->next) {
                 if (x_node_eq(n, "provides"))
-                    pkg.caps = load_caps(na, pkg.caps, n, 0);
+                    caps = load_caps(na, caps, n, 0, &pkg);
 
                 else if (x_node_eq(n, "requires"))
-                    pkg.reqs = load_caps(na, NULL, n, 0);
+                    reqs = load_caps(na, NULL, n, 0, NULL);
 
                 else if (x_node_eq(n, "conflicts"))
-                    pkg.cnfls = load_caps(na, pkg.cnfls, n, 0);
+                    cnfls = load_caps(na, cnfls, n, 0, NULL);
 
                 else if (x_node_eq(n, "obsoletes"))
-                    pkg.cnfls = load_caps(na, pkg.cnfls, n, CAPREQ_OBCNFL);
+                    cnfls = load_caps(na, cnfls, n, CAPREQ_OBCNFL, NULL);
 
                 else if (x_node_eq(n, "recommends"))
-                    pkg.sugs = load_caps(na, pkg.sugs, n, 0);
+                    sugs = load_caps(na, sugs, n, 0, NULL);
 
                 else if (x_node_eq(n, "suggests"))
-                    pkg.sugs = load_caps(na, pkg.sugs, n, CAPREQ_VRYWEAK);
+                    sugs = load_caps(na, sugs, n, CAPREQ_VRYWEAK, NULL);
 
                 else if (x_node_eq(n, "supplements"))
-                    pkg.revreqs = load_caps(na, pkg.revreqs, n, 0);
+                    revreqs = load_caps(na, revreqs, n, 0, NULL);
 
                 else if (x_node_eq(n, "enhances"))
-                    pkg.revreqs = load_caps(na, pkg.revreqs, n, CAPREQ_VRYWEAK);
+                    revreqs = load_caps(na, revreqs, n, CAPREQ_VRYWEAK, NULL);
 
                 else if (x_node_eq(n, "file")) {
                     char *path = (char *) xmlNodeGetContent(n);
                     struct capreq *cr = capreq_new(na, path, 0, NULL,
                                                    NULL, 0, 0);
-                    if (pkg.caps == NULL)
-                        pkg.caps = capreq_arr_new(0);
-                    n_array_push(pkg.caps, cr);
+                    if (caps == NULL)
+                        caps = capreq_arr_new(0);
+                    n_array_push(caps, cr);
                     x_xmlFree(path);
 
                 } else if (x_node_eq(n, "license")) {
@@ -357,21 +365,19 @@ l_skip_end:
     x_xmlFree(pkg.rel);
 
     if (rpkg == NULL) {
-        if (pkg.caps) n_array_free(pkg.caps);
-        if (pkg.reqs) n_array_free(pkg.reqs);
-        if (pkg.cnfls) n_array_free(pkg.cnfls);
-        if (pkg.sugs) n_array_free(pkg.sugs);
-        if (pkg.revreqs) n_array_free(pkg.revreqs);
+        n_array_cfree(&caps);
+        n_array_cfree(&reqs);
+        n_array_cfree(&cnfls);
+        n_array_cfree(&sugs);
+        n_array_cfree(&revreqs);
 
     } else {
-        if (pkg.caps)
-            n_array_sort(pkg.caps); /* files are pushed to it too */
-
-        rpkg->caps = pkg.caps;
-        rpkg->reqs = pkg.reqs;
-        rpkg->cnfls = pkg.cnfls;
-        rpkg->sugs = pkg.sugs;
-        rpkg->revreqs = pkg.revreqs;
+        /* files are pushed to caps too; an empty one gives NULL */
+        rpkg->caps = capreqs_new(na, caps);
+        rpkg->reqs = capreqs_new(na, reqs);
+        rpkg->cnfls = capreqs_new(na, cnfls);
+        rpkg->sugs = capreqs_new(na, sugs);
+        rpkg->revreqs = capreqs_new(na, revreqs);
 
         rpkg->groupid = pkg.groupid;
 

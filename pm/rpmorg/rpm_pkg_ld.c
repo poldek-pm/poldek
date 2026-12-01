@@ -24,6 +24,8 @@
 #include "log.h"
 #include "capreq.h"
 #include "pkg.h"
+#include "pkg_intern.h"
+#include "pkgmisc.h"
 #include "pkgu.h"
 #include "pkgfl.h"
 #include "depdirs.h"
@@ -77,6 +79,24 @@ static int is_suggestion(unsigned flag)
     return (flag & RPMSENSE_MISSINGOK);
 }
 
+
+/* "name = e:v-r" of pkg itself, as rpm puts into Provides */
+static int is_selfcap(const struct pkg *pkg, const char *name,
+                      const char *evr, unsigned relflags)
+{
+    const char *ver, *rel;
+    int32_t epoch;
+    char *s;
+
+    if (evr == NULL || !n_str_eq(name, pkg->name))
+        return 0;
+
+    n_strdupap(evr, &s);
+    if (!poldek_util_parse_evr(s, &epoch, &ver, &rel))
+        return 0;
+
+    return pkg__is_selfcap(pkg, name, epoch, ver, rel, relflags);
+}
 
 static
 tn_array *load_capreqs(tn_alloc *na, tn_array *arr, const Header h,
@@ -182,6 +202,10 @@ tn_array *load_capreqs(tn_alloc *na, tn_array *arr, const Header h,
                 cr_flags = setup_reqflags(flag, cr_flags);
             }
         }
+
+        /* caps do not hold it, pkg_cap_iter yields it */
+        if (pmcap_tag == PMCAP_CAP && pkg && is_selfcap(pkg, name, evr, cr_relflags))
+            continue;
 
         /* extra capreq flag (OBCNFL, VRYWEAK) */
         if (tgs->set_cr_flag != 0)
@@ -531,6 +555,7 @@ struct pkg *pm_rpm_ldhdr(tn_alloc *na, Header h, const char *fname, unsigned fsi
                          unsigned ldflags)
 {
     struct pkg *pkg;
+    tn_array   *caps;
     uint32_t   epoch, size, btime, itime;
     uint32_t   *pbtime = NULL, *pitime = NULL;
     const char *name = NULL, *version = NULL, *release = NULL, *arch = NULL;
@@ -578,29 +603,29 @@ struct pkg *pm_rpm_ldhdr(tn_alloc *na, Header h, const char *fname, unsigned fsi
 
     msg(4, "ld %s\n", pkg_id(pkg));
 
-    if (ldflags & PKG_LDCAPS)
-        pkg->caps = load_capreqs(na, NULL, h, pkg, PMCAP_CAP);
+    if (ldflags & PKG_LDCAPS) {
+        caps = load_capreqs(na, NULL, h, pkg, PMCAP_CAP);
+        pkg->caps = capreqs_new(na, caps);
+    }
 
     if (ldflags & PKG_LDREQS) {
-        pkg->reqs = load_capreqs(na, NULL, h, pkg, PMCAP_REQ);
-        pkg->sugs = load_capreqs(na, NULL, h, pkg, PMCAP_RECO);
-        pkg->sugs = load_capreqs(na, pkg->sugs, h, pkg, PMCAP_SUG);
-        pkg->revreqs = load_capreqs(na, NULL, h, pkg, PMCAP_SUPL);
-        pkg->revreqs = load_capreqs(na, pkg->revreqs, h, pkg, PMCAP_ENH);
+        caps = load_capreqs(na, NULL, h, pkg, PMCAP_REQ);
+        pkg->reqs = capreqs_new(na, caps);
+
+        caps = load_capreqs(na, NULL, h, pkg, PMCAP_RECO);
+        caps = load_capreqs(na, caps, h, pkg, PMCAP_SUG);
+        pkg->sugs = capreqs_new(na, caps);
+
+        caps = load_capreqs(na, NULL, h, pkg, PMCAP_SUPL);
+        caps = load_capreqs(na, caps, h, pkg, PMCAP_ENH);
+        pkg->revreqs = capreqs_new(na, caps);
     }
 
     if (ldflags & PKG_LDCNFLS) {
-        pkg->cnfls = capreq_arr_new(0);
-        load_capreqs(na, pkg->cnfls, h, pkg, PMCAP_CNFL);
-        load_capreqs(na, pkg->cnfls, h, pkg, PMCAP_OBSL);
-
-        if (n_array_size(pkg->cnfls) > 0) {
-            n_array_sort(pkg->cnfls);
-
-        } else {
-            n_array_free(pkg->cnfls);
-            pkg->cnfls = NULL;
-        };
+        caps = capreq_arr_new(0);
+        load_capreqs(na, caps, h, pkg, PMCAP_CNFL);
+        load_capreqs(na, caps, h, pkg, PMCAP_OBSL);
+        pkg->cnfls = capreqs_new(na, caps);
     }
 
     if (ldflags & (PKG_LDFL_DEPDIRS | PKG_LDFL_WHOLE)) {

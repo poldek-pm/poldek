@@ -497,6 +497,61 @@ int capreq_arr_contains(tn_array *capreqs, const char *name)
 }
 
 
+tn_tuple *capreqs_new(tn_alloc *na, tn_array *arr)
+{
+    tn_tuple *tu;
+
+    if (arr == NULL)
+        return NULL;
+
+    if (n_array_size(arr) == 0) {
+        n_array_free(arr);
+        return NULL;
+    }
+
+    n_array_sort_ex(arr, (tn_fn_cmp)capreq_cmp_name_evr);
+    tu = n_tuple_new(na, n_array_size(arr), NULL);
+    for (int i = 0; i < n_array_size(arr); i++)
+        n_tuple_set_nth(tu, i, n_array_nth(arr, i));
+
+    n_array_ctl_set_freefn(arr, NULL); /* the capreqs are the tuple's now */
+    n_array_free(arr);
+    return tu;
+}
+
+void capreqs_free(tn_alloc *na, tn_tuple *tu)
+{
+    /* a package's list is never shared (pkg_link() shares the package) */
+    n_assert(tu->_refcnt == 0);
+
+    for (int i = 0; i < n_tuple_size(tu); i++)
+        capreq_free(n_tuple_nth(tu, i));
+
+    n_tuple_free(na, tu);
+}
+
+int capreqs_find(const tn_tuple *tu, const char *name)
+{
+    if (tu == NULL)
+        return -1;
+
+    /* capreq_cmp2name is compilant with capreq_cmp_name_evr */
+    return n_tuple_bsearch_idx_ex(tu, name, (tn_fn_cmp)capreq_cmp2name);
+}
+
+int capreqs_contains(const tn_tuple *tu, const char *name)
+{
+    return capreqs_find(tu, name) > -1;
+}
+
+int capreqs_contains_cap(const tn_tuple *tu, const struct capreq *cap)
+{
+    if (tu == NULL)
+        return 0;
+
+    return n_tuple_bsearch_ex(tu, cap, (tn_fn_cmp)capreq_cmp_name_evr) != NULL;
+}
+
 tn_buf *capreq_arr_join(tn_array *capreqs, tn_buf *nbuf, const char *sep)
 {
     int i, size = n_array_size(capreqs);

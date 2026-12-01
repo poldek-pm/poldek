@@ -506,8 +506,8 @@ int pkgmark_verify_package_boolreqs(struct pkgmark_set *pms)
     for (int i = 0; pkgs && i < n_array_size(pkgs); i++) {
         struct pkg *pkg = n_array_nth(pkgs, i);
 
-        for (int j = 0; pkg->reqs && j < n_array_size(pkg->reqs); j++) {
-            struct capreq *req = n_array_nth(pkg->reqs, j);
+        for (int j = 0; pkg->reqs && j < n_tuple_size(pkg->reqs); j++) {
+            struct capreq *req = n_tuple_nth(pkg->reqs, j);
             struct booldep *dep;
             tn_array *conjs = NULL;
 

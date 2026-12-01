@@ -346,7 +346,7 @@ static char *deps_generator(const char *text, int state)
         for (i = 0; i < n_array_size(ents); i++) {
             struct pkg_dent *ent = n_array_nth(ents, i);
             struct pkg *pkg = ent->pkg_dent_pkg;
-            tn_array *caps = NULL;
+            tn_tuple *caps = NULL;
 
             if (pkg_dent_isdir(ent))
                 continue;
@@ -368,15 +368,9 @@ static char *deps_generator(const char *text, int state)
             if (caps == NULL)
                 continue;
 
-            for (j = 0; j < n_array_size(caps); j++) {
-                struct capreq *cr = n_array_nth(caps, j);
+            for (j = 0; j < n_tuple_size(caps); j++) {
+                struct capreq *cr = n_tuple_nth(caps, j);
                 const char *name = capreq_name(cr);
-
-                /* skip self-caps */
-                if (sh_ctx.completion_ctx == COMPLETION_CTX_WHAT_PROVIDES) {
-                    if (strcmp(pkg->name, name) == 0 && pkg_evr_match_req(pkg, cr, 1))
-                        continue;
-                }
 
                 if (len == 0 || strncmp(name, text, len) == 0)
                     n_array_push(deps_table, (void*)name);
