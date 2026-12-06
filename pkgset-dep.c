@@ -556,7 +556,7 @@ static bool satisfies_req_of(const struct pkg *pkg, const struct pkg *spkg,
 
 static
 tn_array *get_reqby(int indent, struct pkgset *ps,
-                    const struct pkg *pkg, struct capreq *cap, tn_array *re)
+                    const struct pkg *pkg, const struct capreq *cap, tn_array *re)
 {
     const struct capreq_idx_ent *ent;
     const char *capname = capreq_name(cap);
@@ -610,13 +610,14 @@ tn_array *get_reqby(int indent, struct pkgset *ps,
 tn_array *pkgset_get_requiredby_packages(int indent, struct pkgset *ps,
                                          const struct pkg *pkg)
 {
+    struct pkg_cap_iter *it;
+    const struct capreq *cap;
     tn_array *re = NULL;
 
-    pkg_add_selfcap((struct pkg*)pkg); /* XXX */
-    for (int i=0; i < n_array_size(pkg->caps); i++) {
-        struct capreq *cap = n_array_nth(pkg->caps, i);
+    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
+    while ((cap = pkg_cap_iter_get(it)))
         re = get_reqby(indent, ps, pkg, cap, re);
-    }
+    pkg_cap_iter_free(it);
 
     if (re && n_array_size(re) == 0)
         n_array_cfree(&re);

@@ -194,16 +194,6 @@ static void show_caps(struct cmdctx *cmdctx, struct pkg *pkg, int term_width)
         for (i=0; i < n_array_size(pkg->caps); i++) {
             struct capreq *cr = n_array_nth(pkg->caps, i);
 
-            if (pkg_eq_capreq(pkg, cr))
-                ncaps--;
-        }
-
-        for (i=0; i < n_array_size(pkg->caps); i++) {
-            struct capreq *cr = n_array_nth(pkg->caps, i);
-
-            if (pkg_eq_capreq(pkg, cr))
-                continue;
-
             if (hdr_printed == 0) {
                 cmdctx_printf_c(cmdctx, PRCOLOR_CYAN, "%-16s", "Provides:");
                 hdr_printed = 1;

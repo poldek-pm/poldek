@@ -26,6 +26,18 @@ testLoad()
     assertEquals "load failed" "$n" "1"
 }
 
+# Provides start with the package itself, once: the loader skips the one
+# primary.xml lists; super_kernel = 6.0.0, another version, stays
+testLsQueryFormatProvidesSelf()
+{
+    local src="m,type=metadata metadata/repo_02/" out
+
+    out=$($POLDEK -q --skip-installed -s "$src" \
+              ls --qf '[%{PROVIDES}=%{PROVIDEVERSION} ]\n' super_kernel)
+    assertEquals "ls --qf failed ($out)" "$?" "0"
+    assertEquals "provides ($out)" "super_kernel=6.0.1-2 /usr/bin/super_kernel= not_so_super_kernel=5.8.0 super_kernel=6.0.0 super_kernel(x86-64)=6.0.1-2 " "$out"
+}
+
 # a .repo file names a configuration to add, it is not an index
 testRepoNotReadDirectly()
 {

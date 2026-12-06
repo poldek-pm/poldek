@@ -529,6 +529,8 @@ tn_array *i3_get_package_conflicted_pkgs(int indent, struct i3ctx *ictx, const s
 int i3_process_pkg_conflicts(int indent, struct i3ctx *ictx, struct i3pkg *i3pkg)
 {
     struct pkg *pkg = i3pkg->pkg;
+    struct pkg_cap_iter *it;
+    const struct capreq *cap;
     int i, n, ncnfl = 0;
 
     i3_return_zero_if_stoppped(ictx);
@@ -538,15 +540,9 @@ int i3_process_pkg_conflicts(int indent, struct i3ctx *ictx, struct i3pkg *i3pkg
 
     tracef(indent, "%s", pkg_id(pkg));
 
-    /*
-       XXX selfcaps are added on index, but here they may be not indexed at all here.
-    */
-    pkg_add_selfcap(pkg);
-
     /* conflicts with db packages */
-    for (i = 0; i < n_array_size(pkg->caps); i++) {
-        struct capreq *cap = n_array_nth(pkg->caps, i);
-
+    it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
+    while ((cap = pkg_cap_iter_get(it))) {
         if (ictx->ts->getop(ictx->ts, POLDEK_OP_VRFYMERCY) && capreq_is_bastard(cap))
             continue;
 
@@ -554,6 +550,7 @@ int i3_process_pkg_conflicts(int indent, struct i3ctx *ictx, struct i3pkg *i3pkg
         n = find_db_conflicts_dbcnfl_with_cap(indent, ictx, pkg, cap);
         ncnfl += n;
     }
+    pkg_cap_iter_free(it);
 
 
     if (pkg->cnfls != NULL) {
