@@ -197,37 +197,29 @@ START_TEST(test_clone_short) {
 END_TEST
 
 /* a version too long for a capability, set after pkg_new(): no selfcap
-   is yielded, no NULL goes into cnfls */
+   is yielded */
 START_TEST(test_pkg_long_version_set_later) {
     char version[CAPREQ_VR_MAX + 1];
     struct pkg_cap_iter *it;
-    struct pkg *pkg, *cpkg;
+    struct pkg *pkg;
     struct capreq *req;
 
     memset(version, '1', sizeof(version) - 1);
     version[sizeof(version) - 1] = '\0';
 
     pkg = pkg_new("a", 0, "1", "1", "noarch", "linux");
-    cpkg = pkg_new("b", 0, "1", "1", "noarch", "linux");
     expect_notnull(pkg);
-    expect_notnull(cpkg);
     pkg->ver = version;
-    cpkg->ver = version;
 
     it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
     expect_null(pkg_cap_iter_get(it));
     expect_null(pkg_cap_iter_nth(it, 0));
     pkg_cap_iter_free(it);
 
-    pkg->cnfls = capreq_arr_new(0);
-    expect_int(pkg_add_pkgcnfl(pkg, cpkg, 0), 0);
-    expect_int(n_array_size(pkg->cnfls), 0);
-
     req = capreq_new(NULL, "a", 0, "1", NULL, REL_GT, 0);
     expect_int(pkg_evr_match_req(pkg, req, 0), 0);
     capreq_free(req);
 
-    pkg_free(cpkg);
     pkg_free(pkg);
 }
 END_TEST
@@ -238,8 +230,9 @@ START_TEST(test_pkg_cap_iter_selfcap) {
     struct pkg_cap_iter *it;
     const struct capreq *cap;
 
-    pkg->caps = capreq_arr_new(1);
-    n_array_push(pkg->caps, capreq_new(NULL, "x", 0, NULL, NULL, 0, 0));
+    tn_array *caps = capreq_arr_new(1);
+    n_array_push(caps, capreq_new(NULL, "x", 0, NULL, NULL, 0, 0));
+    pkg->caps = capreqs_new(NULL, caps);
 
     it = pkg_cap_iter_new_ex(pkg, PKG_CAP_ITER_NOFL);
     expect_notnull(cap = pkg_cap_iter_get(it));
@@ -274,7 +267,46 @@ START_TEST(test_pkg_is_selfcap) {
 }
 END_TEST
 
+/* a package's list is built once, sorted, and searched by name or cap */
+START_TEST(test_capreqs) {
+    tn_array *arr = capreq_arr_new(4);
+    struct capreq *cap;
+    tn_tuple *tu;
+
+    n_array_push(arr, capreq_new(NULL, "b", 0, "2", NULL, REL_EQ, 0));
+    n_array_push(arr, capreq_new(NULL, "c", 0, NULL, NULL, 0, 0));
+    n_array_push(arr, capreq_new(NULL, "a", 0, NULL, NULL, 0, 0));
+    n_array_push(arr, capreq_new(NULL, "b", 0, "1", NULL, REL_EQ, 0));
+
+    tu = capreqs_new(NULL, arr);
+    expect_int(n_tuple_size(tu), 4);
+    expect_str(capreq_snprintf_s(n_tuple_nth(tu, 0)), "a");
+    expect_str(capreq_snprintf_s(n_tuple_nth(tu, 1)), "b = 1");
+    expect_str(capreq_snprintf_s(n_tuple_nth(tu, 2)), "b = 2");
+    expect_str(capreq_snprintf_s(n_tuple_nth(tu, 3)), "c");
+
+    expect_int(capreqs_find(tu, "b"), 1);      /* the first one */
+    expect_int(capreqs_find(tu, "d"), -1);
+    expect_int(capreqs_contains(tu, "c"), 1);
+    expect_int(capreqs_contains(NULL, "c"), 0);
+
+    cap = capreq_new(NULL, "b", 0, "1", NULL, REL_EQ, 0);
+    expect_int(capreqs_contains_cap(tu, cap), 1);
+    expect_int(capreqs_contains_cap(NULL, cap), 0);
+    capreq_free(cap);
+    cap = capreq_new(NULL, "b", 0, "3", NULL, REL_EQ, 0);
+    expect_int(capreqs_contains_cap(tu, cap), 0);
+    capreq_free(cap);
+
+    capreqs_free(NULL, tu);
+
+    expect_null(capreqs_new(NULL, capreq_arr_new(2)));
+    expect_null(capreqs_new(NULL, NULL));
+}
+END_TEST
+
 NTEST_RUNNER("capreq", test_new_vr_limit, test_pkg_new_vr_limit,
+             test_capreqs,
              test_pkg_cap_iter_selfcap, test_pkg_is_selfcap,
              test_pkg_new_nevra_limit, test_pkg_new_arch_limit,
              test_clone_long_name, test_clone_long_version,

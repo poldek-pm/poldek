@@ -444,6 +444,14 @@ void dump_backtrace(void)
 static struct pkg *__trace_pkg = NULL;
 #endif  /* TRACE_PACKAGE */
 
+static void free_capreqs(tn_alloc *na, tn_tuple **tu)
+{
+    if (*tu) {
+        capreqs_free(na, *tu);
+        *tu = NULL;
+    }
+}
+
 void pkg_free(struct pkg *pkg)
 {
 
@@ -458,11 +466,11 @@ void pkg_free(struct pkg *pkg)
         pkg->_refcnt--;
         return;
     }
-    n_array_cfree(&pkg->caps);
-    n_array_cfree(&pkg->reqs);
-    n_array_cfree(&pkg->cnfls);
-    n_array_cfree(&pkg->sugs);
-    n_array_cfree(&pkg->revreqs);
+    free_capreqs(pkg->na, &pkg->caps);
+    free_capreqs(pkg->na, &pkg->reqs);
+    free_capreqs(pkg->na, &pkg->cnfls);
+    free_capreqs(pkg->na, &pkg->sugs);
+    free_capreqs(pkg->na, &pkg->revreqs);
 
     if (pkg->fl) {
         n_tuple_free(pkg->na, pkg->fl);
@@ -684,16 +692,16 @@ int pkg_caps_match_req(const struct pkg *pkg, const struct capreq *req,
     DBGF("\npkg_caps_match_req %s %s\n", pkg_snprintf_s(pkg),
            capreq_snprintf_s(req));
 
-    if (pkg->caps == NULL || n_array_size(pkg->caps) == 0)
+    if (pkg->caps == NULL || n_tuple_size(pkg->caps) == 0)
         return 0;     /* not match */
 
-    if ((n = capreq_arr_find(pkg->caps, capreq_name(req))) == -1) {
+    if ((n = capreqs_find(pkg->caps, capreq_name(req))) == -1) {
         return 0;
 
     } else {
         int i;
-        for (i = n; i < n_array_size(pkg->caps); i++) {
-            struct capreq *cap = n_array_nth(pkg->caps, i);
+        for (i = n; i < n_tuple_size(pkg->caps); i++) {
+            struct capreq *cap = n_tuple_nth(pkg->caps, i);
 
             /* names not equal -> return with false;
                eq test omitting for first cap */
@@ -819,20 +827,18 @@ struct capreq *find_req(const struct pkg *pkg, const struct capreq *cap)
     if (pkg->reqs == NULL)
         return NULL;
 
-    n_array_sort(pkg->reqs);
-
-    int nth = n_array_bsearch_idx_ex(pkg->reqs, cap, (tn_fn_cmp)capreq_cmp_name);
+    int nth = capreqs_find(pkg->reqs, capreq_name(cap));
     if (nth == -1)
         return NULL;
 
-    for (int i = nth; i < n_array_size(pkg->reqs); i++) {
-        struct capreq *req = n_array_nth(pkg->reqs, i);
+    for (int i = nth; i < n_tuple_size(pkg->reqs); i++) {
+        struct capreq *req = n_tuple_nth(pkg->reqs, i);
         DBGF("%d. %s\n", i, capreq_stra(req));
     }
 
-    struct capreq *rreq = n_array_nth(pkg->reqs, nth);
-    for (int i = nth+1; i < n_array_size(pkg->reqs); i++) {
-        struct capreq *req = n_array_nth(pkg->reqs, i);
+    struct capreq *rreq = n_tuple_nth(pkg->reqs, nth);
+    for (int i = nth+1; i < n_tuple_size(pkg->reqs); i++) {
+        struct capreq *req = n_tuple_nth(pkg->reqs, i);
 
         if (strcmp(capreq_name(req), capreq_name(cap)) != 0)
             break;
@@ -854,7 +860,7 @@ const struct capreq *pkg_requires_cap(const struct pkg *pkg,
 {
     DBGF("%s requires %s (reqs=%p, size=%d)?\n", pkg_id(pkg),
          capreq_snprintf_s(cap), pkg->reqs,
-         pkg->reqs ? n_array_size(pkg->reqs) : 0);
+         pkg->reqs ? n_tuple_size(pkg->reqs) : 0);
 
     if (pkg->reqs == NULL)
         return NULL;
@@ -898,18 +904,17 @@ const struct capreq *old_pkg_requires_cap(const struct pkg *pkg,
 
     DBGF("%s requires %s (reqs=%p, size=%d)?\n", pkg_id(pkg),
          capreq_snprintf_s(cap), pkg->reqs,
-         pkg->reqs ? n_array_size(pkg->reqs) : 0);
+         pkg->reqs ? n_tuple_size(pkg->reqs) : 0);
 
     if (pkg->reqs == NULL)
         return NULL;
 
-    n_array_sort(pkg->reqs);
-    i = n_array_bsearch_idx_ex(pkg->reqs, cap, (tn_fn_cmp)capreq_cmp_name);
+    i = capreqs_find(pkg->reqs, capreq_name(cap));
     if (i == -1)
         return NULL;
 
-    while (i < n_array_size(pkg->reqs)) {
-        struct capreq *req = n_array_nth(pkg->reqs, i);
+    while (i < n_tuple_size(pkg->reqs)) {
+        struct capreq *req = n_tuple_nth(pkg->reqs, i);
         int matched = 0;
 
         i++;
@@ -954,16 +959,16 @@ int pkg_caps_obsoletes_pkg_caps(const struct pkg *pkg, const struct pkg *opkg)
 
     DBGF("%s %s", pkg_id(pkg), pkg_id(opkg));
 
-    if (pkg->cnfls == NULL || n_array_size(pkg->cnfls) == 0)
+    if (pkg->cnfls == NULL || n_tuple_size(pkg->cnfls) == 0)
         return 0;     /* not match */
 
-    if ((i = capreq_arr_find(pkg->cnfls, opkg->name)) == -1) {
+    if ((i = capreqs_find(pkg->cnfls, opkg->name)) == -1) {
         return 0;
     }
 
     /* every Conflicts and Obsoletes of that name, from the first one on */
-    for (; i < n_array_size(pkg->cnfls); i++) {
-        struct capreq *cnfl = n_array_nth(pkg->cnfls, i);
+    for (; i < n_tuple_size(pkg->cnfls); i++) {
+        struct capreq *cnfl = n_tuple_nth(pkg->cnfls, i);
 
         if (strcmp(capreq_name(cnfl), opkg->name) != 0)
             break;
@@ -994,28 +999,9 @@ int pkg_caps_obsoletes_pkg_caps(const struct pkg *pkg, const struct pkg *opkg)
     return 0;
 }
 
-int pkg_add_pkgcnfl(struct pkg *pkg, struct pkg *cpkg, int isbastard)
-{
-    struct capreq *cnfl = NULL;
-
-    DBGF("%s %s%s", pkg_id(pkg), pkg_id(cpkg), isbastard ? " (bastard)" : "");
-    if (!capreq_arr_contains(pkg->cnfls, cpkg->name)) {
-        cnfl = capreq_new(pkg->na, cpkg->name, cpkg->epoch, cpkg->ver,
-                          cpkg->rel, REL_EQ,
-                          (isbastard ? CAPREQ_BASTARD : 0));
-
-        if (cnfl) {             /* NULL: a version set after pkg_new_ext() */
-            n_array_push(pkg->cnfls, cnfl);
-            n_array_sort(pkg->cnfls);
-        }
-    }
-
-    return cnfl != NULL;
-}
-
 int pkg_has_pkgcnfl(struct pkg *pkg, struct pkg *cpkg)
 {
-    return pkg->cnfls && capreq_arr_contains(pkg->cnfls, cpkg->name);
+    return capreqs_contains(pkg->cnfls, cpkg->name);
 }
 
 struct pkguinf *pkg_xuinf(const struct pkg *pkg, tn_array *langs)

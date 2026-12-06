@@ -111,12 +111,6 @@ int pkgset_pm_satisfies(const struct pkgset *ps, const struct capreq *req)
     return 0;
 }
 
-static void sort_pkg_caps(struct pkg *pkg)
-{
-    if (pkg->caps)
-        n_array_sort(pkg->caps);
-}
-
 static int pkgfl2fidx(const struct pkg *pkg, struct file_index *fidx)
 {
     int i, j;
@@ -143,8 +137,8 @@ static int index_package_caps(struct pkgset *ps, const struct pkg *pkg)
     capreq_idx_add(&ps->cap_idx, pkg->name, strlen(pkg->name), pkg);
 
     if (pkg->caps)
-        for (int i=0; i < n_array_size(pkg->caps); i++) {
-            struct capreq *cap = n_array_nth(pkg->caps, i);
+        for (int i=0; i < n_tuple_size(pkg->caps); i++) {
+            struct capreq *cap = n_tuple_nth(pkg->caps, i);
             capreq_idx_add(&ps->cap_idx, capreq_name(cap), capreq_name_len(cap), pkg);
         }
 
@@ -210,8 +204,8 @@ static void index_boolean_req(struct pkgset *ps, const struct capreq *req,
 static int index_package_reqs(struct pkgset *ps, const struct pkg *pkg)
 {
     if (pkg->reqs)
-        for (int i=0; i < n_array_size(pkg->reqs); i++) {
-            struct capreq *req = n_array_nth(pkg->reqs, i);
+        for (int i=0; i < n_tuple_size(pkg->reqs); i++) {
+            struct capreq *req = n_tuple_nth(pkg->reqs, i);
             if (capreq_is_rpmlib(req)) /* rpm caps are too expensive */
                 continue;
             capreq_idx_add(&ps->req_idx, capreq_name(req), capreq_name_len(req), pkg);
@@ -221,8 +215,8 @@ static int index_package_reqs(struct pkgset *ps, const struct pkg *pkg)
         }
 
     if (pkg->cnfls)
-        for (int i=0; i < n_array_size(pkg->cnfls); i++) {
-            struct capreq *cnfl = n_array_nth(pkg->cnfls, i);
+        for (int i=0; i < n_tuple_size(pkg->cnfls); i++) {
+            struct capreq *cnfl = n_tuple_nth(pkg->cnfls, i);
             if (capreq_is_obsl(cnfl))
                 capreq_idx_add(&ps->obs_idx, capreq_name(cnfl), capreq_name_len(cnfl), pkg);
             else
@@ -238,7 +232,6 @@ int pkgset__index_caps(struct pkgset *ps)
         return 1;
 
     tt_start;
-    n_array_map(ps->pkgs, (tn_fn_map1)sort_pkg_caps);
 
     capreq_idx_init(&ps->cap_idx,  CAPREQ_IDX_CAP, 4 * n_array_size(ps->pkgs));
 
@@ -320,8 +313,8 @@ int pkgset_remove_package(struct pkgset *ps, struct pkg *pkg)
         capreq_idx_remove(&ps->cap_idx, pkg->name, pkg);
 
         if (pkg->caps)
-            for (j=0; j < n_array_size(pkg->caps); j++) {
-                struct capreq *cap = n_array_nth(pkg->caps, j);
+            for (j=0; j < n_tuple_size(pkg->caps); j++) {
+                struct capreq *cap = n_tuple_nth(pkg->caps, j);
                 capreq_idx_remove(&ps->cap_idx, capreq_name(cap), pkg);
             }
 
@@ -337,8 +330,8 @@ int pkgset_remove_package(struct pkgset *ps, struct pkg *pkg)
 
     if (ps->req_idx.na != NULL) {
         if (pkg->reqs)
-            for (j=0; j < n_array_size(pkg->reqs); j++) {
-                struct capreq *req = n_array_nth(pkg->reqs, j);
+            for (j=0; j < n_tuple_size(pkg->reqs); j++) {
+                struct capreq *req = n_tuple_nth(pkg->reqs, j);
                 capreq_idx_remove(&ps->req_idx, capreq_name(req), pkg);
 
                 if (booldep_is_boolean_req(req))
@@ -346,8 +339,8 @@ int pkgset_remove_package(struct pkgset *ps, struct pkg *pkg)
             }
 
         if (pkg->cnfls)
-            for (j=0; j < n_array_size(pkg->cnfls); j++) {
-                struct capreq *cnfl = n_array_nth(pkg->cnfls, j);
+            for (j=0; j < n_tuple_size(pkg->cnfls); j++) {
+                struct capreq *cnfl = n_tuple_nth(pkg->cnfls, j);
                 if (capreq_is_obsl(cnfl))
                     capreq_idx_remove(&ps->obs_idx, capreq_name(cnfl), pkg);
                 else
@@ -689,8 +682,8 @@ int pkgset_index_db_path_owners(struct pkgset *ps, struct pkgdb *db,
         if (pkg->reqs == NULL)
             continue;
 
-        for (int j = 0; j < n_array_size(pkg->reqs); j++) {
-            const struct capreq *req = n_array_nth(pkg->reqs, j);
+        for (int j = 0; j < n_tuple_size(pkg->reqs); j++) {
+            const struct capreq *req = n_tuple_nth(pkg->reqs, j);
 
             if (capreq_is_file(req))
                 n_array_push(paths, (char *)capreq_name(req));

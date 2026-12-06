@@ -48,6 +48,24 @@
 #include "pndir/pndir.h"        /* for pndir_make_pkgkey() */
 #include "pkgdir_dirindex.h"
 
+/*
+ * The directory index of a source: a tndb next to its local index
+ * (pkgdir__dirindex_make_path()) with the directories each package
+ * requires and owns, keyed by NEVRA and build time, and the packages of
+ * each path. It serves the auto directory-based dependencies of rpm 4.4.6
+ * (Jeff Johnson's fork).
+ *
+ * - written by pkgdir__dirindex_update() when the source's index is
+ *   updated (pkgdir_update()), if older than the index;
+ * - read by pkgdir_load() with PKGDIR_LD_DIRINDEX (auto directory
+ *   dependencies), which creates it when missing or broken, unless
+ *   PKGDIR_LD_DIRINDEX_NOCREATE, and rebuilds it when a package has no
+ *   entry (so a source that is never updated gets one at load);
+ * - once read, every package's required directories are added to its
+ *   reqs (update_pkgdir_pkg(), PKG_INCLUDED_DIRREQS); without it,
+ *   pkg_required_dirs() takes them from the file list.
+ */
+
 /* prefixes for non-path hash entries */
 #define PREFIX_PKGKEY_REQDIR   '\\'
 #define PREFIX_PKGKEY_OWNDIR   '~'
@@ -638,6 +656,7 @@ static int update_pkgdir_pkg(struct pkg *pkg, struct tndb *db,
     char       *val = NULL;
     size_t     vlen;
     int        ndirs = 0;
+    tn_array   *reqs;
 
     n_assert(key[1] == PREFIX_PKGKEY_REQDIR);
 
@@ -645,8 +664,12 @@ static int update_pkgdir_pkg(struct pkg *pkg, struct tndb *db,
     if (tl == NULL)
         return 0;
 
-    if (pkg->reqs == NULL)
-        pkg->reqs = capreq_arr_new(ndirs);
+    /* a tuple of the requirements and these: the old one stays on the
+       allocator, 8 + 8n bytes a package (auto directory dependencies
+       only); the loaders do not know the dirindex, so it comes after */
+    reqs = capreq_arr_new(ndirs + (pkg->reqs ? n_tuple_size(pkg->reqs) : 0));
+    for (int i = 0; pkg->reqs && i < n_tuple_size(pkg->reqs); i++)
+        n_array_push(reqs, n_tuple_nth(pkg->reqs, i));
 
     while (*tl) {
         const char *dir = *tl;
@@ -654,17 +677,16 @@ static int update_pkgdir_pkg(struct pkg *pkg, struct tndb *db,
         if (*dir) {
             struct capreq *req = capreq_new(pkg->na, dir, 0, NULL, NULL, 0,
                                             CAPREQ_BASTARD | CAPREQ_ISDIR);
-            n_array_push(pkg->reqs, req);
+            n_array_push(reqs, req);
         }
         tl++;
     }
     n_str_tokl_free(tl_save);
     n_free(val);
 
-    if (ndirs > 10)
-        n_array_sort(pkg->reqs);
-    else
-        n_array_isort(pkg->reqs);
+    if (pkg->reqs)
+        n_tuple_free(pkg->na, pkg->reqs); /* not the capreqs, moved */
+    pkg->reqs = capreqs_new(pkg->na, reqs);
 
     pkg->flags |= PKG_INCLUDED_DIRREQS;
     return ndirs;

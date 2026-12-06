@@ -343,8 +343,8 @@ static int names_path(const struct pkg *pkg)
 {
     int i;
 
-    for (i = 0; pkg->cnfls && i < n_array_size(pkg->cnfls); i++) {
-        if (capreq_is_file((struct capreq *)n_array_nth(pkg->cnfls, i)))
+    for (i = 0; pkg->cnfls && i < n_tuple_size(pkg->cnfls); i++) {
+        if (capreq_is_file((struct capreq *)n_tuple_nth(pkg->cnfls, i)))
             return 1;
     }
 
@@ -491,8 +491,8 @@ int find_db_conflicts_dbcnfl_with_cap(int indent, struct i3ctx *ictx,
         msg(6, "%s (%s) <-> %s ?\n", pkg_id(pkg),
             capreq_stra(cap), pkg_id(dbpkg));
 
-        for (j = 0; j < n_array_size(dbpkg->cnfls); j++) {
-            struct capreq *cnfl = n_array_nth(dbpkg->cnfls, j);
+        for (j = 0; j < n_tuple_size(dbpkg->cnfls); j++) {
+            struct capreq *cnfl = n_tuple_nth(dbpkg->cnfls, j);
 
             if (capreq_is_obsl(cnfl) && !by_obsl)
                 continue;
@@ -554,8 +554,8 @@ int i3_process_pkg_conflicts(int indent, struct i3ctx *ictx, struct i3pkg *i3pkg
 
 
     if (pkg->cnfls != NULL) {
-        for (i = 0; i < n_array_size(pkg->cnfls); i++) {
-            struct capreq *cnfl = n_array_nth(pkg->cnfls, i);
+        for (i = 0; i < n_tuple_size(pkg->cnfls); i++) {
+            struct capreq *cnfl = n_tuple_nth(pkg->cnfls, i);
 
             if (capreq_is_obsl(cnfl))
                 continue;

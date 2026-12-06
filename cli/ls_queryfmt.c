@@ -418,8 +418,8 @@ static char *get_str_by_tagid(const struct lsqf_ent *ent, struct lsqf_pkgdata *p
 	    {
 		int n = 0;
 
-		for (i = 0; i < n_array_size(pkg->cnfls); i++) {
-		    struct capreq *cr = n_array_nth(pkg->cnfls, i);
+		for (i = 0; i < n_tuple_size(pkg->cnfls); i++) {
+		    struct capreq *cr = n_tuple_nth(pkg->cnfls, i);
 
 		    if (ent->tag.id == LSQF_TAG_CONFLICTS || ent->tag.id == LSQF_TAG_CONFLICTFLAGS) {
 			if (!capreq_is_obsl(cr)) {
@@ -503,11 +503,11 @@ static char *get_str_by_tagid(const struct lsqf_ent *ent, struct lsqf_pkgdata *p
 		break;
 
 	    case LSQF_TAG_REQUIREFLAGS:
-		buf = format_flags(ent->tag.outfmtfnid, n_array_nth(pkg->reqs, num));
+		buf = format_flags(ent->tag.outfmtfnid, n_tuple_nth(pkg->reqs, num));
 		break;
 
 	    case LSQF_TAG_REQUIRES:
-		c = n_array_nth(pkg->reqs, num);
+		c = n_tuple_nth(pkg->reqs, num);
 
 		if (capreq_is_rpmlib(c))
 		    do_asprintf(&buf, "rpmlib(%s)", capreq_name(c));
@@ -517,7 +517,7 @@ static char *get_str_by_tagid(const struct lsqf_ent *ent, struct lsqf_pkgdata *p
 		break;
 
 	    case LSQF_TAG_REQUIREVERSION:
-		c = n_array_nth(pkg->reqs, num);
+		c = n_tuple_nth(pkg->reqs, num);
 
 		if (capreq_snprintf_evr(evr, sizeof(evr), c) > 0)
 		    buf = n_strdup(evr);
@@ -537,16 +537,16 @@ static char *get_str_by_tagid(const struct lsqf_ent *ent, struct lsqf_pkgdata *p
 		break;
 
 	    case LSQF_TAG_SUGGESTSFLAGS:
-		buf = format_flags(ent->tag.outfmtfnid, n_array_nth(pkg->sugs, num));
+		buf = format_flags(ent->tag.outfmtfnid, n_tuple_nth(pkg->sugs, num));
 		break;
 
 	    case LSQF_TAG_SUGGESTS:
-		c = n_array_nth(pkg->sugs, num);
+		c = n_tuple_nth(pkg->sugs, num);
 		buf = n_strdup(capreq_name(c));
 		break;
 
 	    case LSQF_TAG_SUGGESTSVERSION:
-		c = n_array_nth(pkg->sugs, num);
+		c = n_tuple_nth(pkg->sugs, num);
 
 		if (capreq_snprintf_evr(evr, sizeof(evr), c) > 0)
 		    buf = n_strdup(evr);
@@ -923,8 +923,8 @@ static int get_tag_array_size(const struct lsqf_ent *ent, struct lsqf_pkgdata *p
 		    if (pkg->cnfls) {
 			int nobsl = 0, ncnfls = 0;
 
-			for (i = 0; i < n_array_size(pkg->cnfls); i++) {
-			    struct capreq *cr = n_array_nth(pkg->cnfls, i);
+			for (i = 0; i < n_tuple_size(pkg->cnfls); i++) {
+			    struct capreq *cr = n_tuple_nth(pkg->cnfls, i);
 
 			    if (capreq_is_obsl(cr))
 				nobsl++;
@@ -946,21 +946,21 @@ static int get_tag_array_size(const struct lsqf_ent *ent, struct lsqf_pkgdata *p
 		case LSQF_TAG_PROVIDEVERSION:
 		    size = 1;	/* the selfcap, pkg_cap_iter_nth()'s slot 0 */
 		    if (pkg->caps)
-			size += n_array_size(pkg->caps);
+			size += n_tuple_size(pkg->caps);
 		    break;
 
 		case LSQF_TAG_REQUIREFLAGS:
 		case LSQF_TAG_REQUIRES:
 		case LSQF_TAG_REQUIREVERSION:
 		    if (pkg->reqs)
-			size = n_array_size(pkg->reqs);
+			size = n_tuple_size(pkg->reqs);
 		    break;
 
 		case LSQF_TAG_SUGGESTSFLAGS:
 		case LSQF_TAG_SUGGESTS:
 		case LSQF_TAG_SUGGESTSVERSION:
 		    if (pkg->sugs)
-			size = n_array_size(pkg->sugs);
+			size = n_tuple_size(pkg->sugs);
 		    break;
 
 		default:

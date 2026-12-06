@@ -485,8 +485,8 @@ static int pkg_match(struct pkg *pkg, struct pattern *pt, unsigned flags)
             goto l_end;
 
         if (pkg->caps)
-            for (i=0; i<n_array_size(pkg->caps); i++) {
-                cr = n_array_nth(pkg->caps, i);
+            for (i=0; i<n_tuple_size(pkg->caps); i++) {
+                cr = n_tuple_nth(pkg->caps, i);
                 p = capreq_name(cr);
                 if ((match = pattern_match(pt, p, strlen(p))))
                     goto l_end;
@@ -495,8 +495,8 @@ static int pkg_match(struct pkg *pkg, struct pattern *pt, unsigned flags)
 
 
     if ((flags & OPT_SEARCH_REQ) && pkg->reqs) {
-        for (i=0; i<n_array_size(pkg->reqs); i++) {
-            cr = n_array_nth(pkg->reqs, i);
+        for (i=0; i<n_tuple_size(pkg->reqs); i++) {
+            cr = n_tuple_nth(pkg->reqs, i);
             p = capreq_name(cr);
             if ((match = pattern_match(pt, p, strlen(p))))
                 goto l_end;
@@ -504,10 +504,10 @@ static int pkg_match(struct pkg *pkg, struct pattern *pt, unsigned flags)
     }
 
     if ((flags & (OPT_SEARCH_CNFL | OPT_SEARCH_OBSL)) && pkg->cnfls) {
-        for (i=0; i<n_array_size(pkg->cnfls); i++) {
+        for (i=0; i<n_tuple_size(pkg->cnfls); i++) {
             int matchit = 0;
 
-            cr = n_array_nth(pkg->cnfls, i);
+            cr = n_tuple_nth(pkg->cnfls, i);
             p = capreq_name(cr);
 
             if (capreq_is_obsl(cr)) {
@@ -524,8 +524,8 @@ static int pkg_match(struct pkg *pkg, struct pattern *pt, unsigned flags)
     }
 
     if ((flags & OPT_SEARCH_SUGS) && pkg->sugs) {
-	for (i = 0; i < n_array_size(pkg->sugs); i++) {
-	    cr = n_array_nth(pkg->sugs, i);
+	for (i = 0; i < n_tuple_size(pkg->sugs); i++) {
+	    cr = n_tuple_nth(pkg->sugs, i);
 	    p = capreq_name(cr);
 
 	    if ((match = pattern_match(pt, p, strlen(p)))) {

@@ -555,6 +555,7 @@ struct pkg *pm_rpm_ldhdr(tn_alloc *na, Header h, const char *fname, unsigned fsi
                          unsigned ldflags)
 {
     struct pkg *pkg;
+    tn_array   *caps;
     uint32_t   epoch, size, btime, itime;
     uint32_t   *pbtime = NULL, *pitime = NULL;
     const char *name = NULL, *version = NULL, *release = NULL, *arch = NULL;
@@ -602,29 +603,29 @@ struct pkg *pm_rpm_ldhdr(tn_alloc *na, Header h, const char *fname, unsigned fsi
 
     msg(4, "ld %s\n", pkg_id(pkg));
 
-    if (ldflags & PKG_LDCAPS)
-        pkg->caps = load_capreqs(na, NULL, h, pkg, PMCAP_CAP);
+    if (ldflags & PKG_LDCAPS) {
+        caps = load_capreqs(na, NULL, h, pkg, PMCAP_CAP);
+        pkg->caps = capreqs_new(na, caps);
+    }
 
     if (ldflags & PKG_LDREQS) {
-        pkg->reqs = load_capreqs(na, NULL, h, pkg, PMCAP_REQ);
-        pkg->sugs = load_capreqs(na, NULL, h, pkg, PMCAP_RECO);
-        pkg->sugs = load_capreqs(na, pkg->sugs, h, pkg, PMCAP_SUG);
-        pkg->revreqs = load_capreqs(na, NULL, h, pkg, PMCAP_SUPL);
-        pkg->revreqs = load_capreqs(na, pkg->revreqs, h, pkg, PMCAP_ENH);
+        caps = load_capreqs(na, NULL, h, pkg, PMCAP_REQ);
+        pkg->reqs = capreqs_new(na, caps);
+
+        caps = load_capreqs(na, NULL, h, pkg, PMCAP_RECO);
+        caps = load_capreqs(na, caps, h, pkg, PMCAP_SUG);
+        pkg->sugs = capreqs_new(na, caps);
+
+        caps = load_capreqs(na, NULL, h, pkg, PMCAP_SUPL);
+        caps = load_capreqs(na, caps, h, pkg, PMCAP_ENH);
+        pkg->revreqs = capreqs_new(na, caps);
     }
 
     if (ldflags & PKG_LDCNFLS) {
-        pkg->cnfls = capreq_arr_new(0);
-        load_capreqs(na, pkg->cnfls, h, pkg, PMCAP_CNFL);
-        load_capreqs(na, pkg->cnfls, h, pkg, PMCAP_OBSL);
-
-        if (n_array_size(pkg->cnfls) > 0) {
-            n_array_sort(pkg->cnfls);
-
-        } else {
-            n_array_free(pkg->cnfls);
-            pkg->cnfls = NULL;
-        };
+        caps = capreq_arr_new(0);
+        load_capreqs(na, caps, h, pkg, PMCAP_CNFL);
+        load_capreqs(na, caps, h, pkg, PMCAP_OBSL);
+        pkg->cnfls = capreqs_new(na, caps);
     }
 
     if (ldflags & (PKG_LDFL_DEPDIRS | PKG_LDFL_WHOLE)) {

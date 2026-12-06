@@ -16,6 +16,7 @@
 #include <stdint.h>
 
 #include <trurl/narray.h>
+#include <trurl/ntuple.h>
 #include <trurl/nbuf.h>
 
 #ifndef EXPORT
@@ -156,6 +157,17 @@ EXPORT int capreq_arr_store(tn_array *arr, tn_buf *nbuf);
 EXPORT tn_array *capreq_arr_restore(tn_alloc *na, tn_buf *nbuf);
 EXPORT tn_array *capreq_arr_restore_st(tn_alloc *na, tn_stream *st);
 EXPORT int capreq_arr_restore_skip_st(tn_stream *st);
+
+/* a package's capreqs, sorted by capreq_cmp_name_evr(); built once from
+   arr, which is freed (NULL for none) */
+EXPORT tn_tuple *capreqs_new(tn_alloc *na, tn_array *arr);
+/* frees the capreqs and the tuple */
+EXPORT void capreqs_free(tn_alloc *na, tn_tuple *tu);
+/* index of the first capreq of name, -1 if none (or no tuple) */
+EXPORT int capreqs_find(const tn_tuple *tu, const char *name);
+EXPORT int capreqs_contains(const tn_tuple *tu, const char *name);
+/* cap itself, name and EVR */
+EXPORT int capreqs_contains_cap(const tn_tuple *tu, const struct capreq *cap);
 #endif
 
 EXPORT int capreq_snprintf(char *str, size_t size, const struct capreq *cr);

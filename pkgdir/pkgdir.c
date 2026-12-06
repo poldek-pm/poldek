@@ -906,9 +906,8 @@ void pkgdir__setup_depdirs(struct pkgdir *pkgdir)
     for (i=0; i<n_array_size(pkgdir->pkgs); i++) {
         struct pkg *pkg = n_array_nth(pkgdir->pkgs, i);
 
-        if (pkg->reqs)
-            n_array_map_arg(pkg->reqs, (tn_fn_map2) is_depdir_req,
-                            pkgdir->depdirs);
+        for (int j = 0; pkg->reqs && j < n_tuple_size(pkg->reqs); j++)
+            is_depdir_req(n_tuple_nth(pkg->reqs, j), pkgdir->depdirs);
     }
 }
 

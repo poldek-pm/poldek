@@ -98,11 +98,12 @@ struct pkg {
     uint16_t      _arch;
     uint16_t      _os;
 
-    tn_array     *caps;       /* capabilities     */
-    tn_array     *reqs;       /* requirements     */
-    tn_array     *cnfls;      /* conflicts with obsoletes (OBCNFL flag)  */
-    tn_array     *sugs;       /* recommends and suggests (VRYWEAK flag)  */
-    tn_array     *revreqs;    /* supplements and enhances (VRYWEAK flag) */
+    /* capreq tuples, sorted by capreq_cmp_name_evr(), NULL for none */
+    tn_tuple     *caps;       /* capabilities     */
+    tn_tuple     *reqs;       /* requirements     */
+    tn_tuple     *cnfls;      /* conflicts with obsoletes (OBCNFL flag)  */
+    tn_tuple     *sugs;       /* recommends and suggests (VRYWEAK flag)  */
+    tn_tuple     *revreqs;    /* supplements and enhances (VRYWEAK flag) */
 
     tn_tuple     *fl;         /* file list, see pkgfl.h  */
 
@@ -223,7 +224,6 @@ EXPORT int pkg_caps_obsoletes_pkg_caps(const struct pkg *pkg, const struct pkg *
 EXPORT const struct capreq *pkg_requires_cap(const struct pkg *pkg,
                                       const struct capreq *cap);
 
-EXPORT int pkg_add_pkgcnfl(struct pkg *pkg, struct pkg *cpkg, int isbastard);
 EXPORT int pkg_has_pkgcnfl(struct pkg *pkg, struct pkg *cpkg);
 
 /* src.rpm */
