@@ -682,29 +682,31 @@ static struct pkgdir *dir_holding(struct pm_psetdb *db, const tn_array *pkgs,
 }
 
 /* the directory of the destination pkg goes to: the only one, the one
-   with a package of that name (and arch, if more have one), or the only
-   one with packages of its arch */
+   with a package of that name (and arch, if more have one), or else the
+   only one with packages of its arch */
 static struct pkgdir *choose_pkgdir(struct pm_psetdb *db, const struct pkg *pkg)
 {
     struct pkgdir *dir = NULL;
     tn_array *pkgs;
-    int i, n = 0;
+    int i, n = 0, nname = 0, narch = 0;
 
     if (n_array_size(db->ps->pkgdirs) == 1)
         return n_array_nth(db->ps->pkgdirs, 0);
 
+    /* where its name is; of its arch, if in more directories */
     pkgs = pkgset_search(db->ps, PS_SEARCH_NAME, pkg->name);
     if (pkgs) {
-        dir = dir_holding(db, pkgs, NULL, &n);
-        if (n > 1)
-            dir = dir_holding(db, pkgs, pkg_arch(pkg), &n);
+        dir = dir_holding(db, pkgs, NULL, &nname);
+        if (nname > 1)
+            dir = dir_holding(db, pkgs, pkg_arch(pkg), &narch);
         n_array_free(pkgs);
     }
 
     if (dir)
         return dir;
 
-    if (n == 0) {
+    /* a new name, or a new arch of one: where its arch is */
+    if (nname == 0 || narch == 0) {
         for (i=0; i < n_array_size(db->ps->pkgdirs); i++) {
             struct pkgdir *d = n_array_nth(db->ps->pkgdirs, i);
 

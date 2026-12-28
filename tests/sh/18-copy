@@ -404,6 +404,19 @@ testDestinationDirsSameName() {
     assertTrue "w for xtensa removed" "[ -f $NOARCH_DEST/w-1-1.xtensa.rpm ]"
 }
 
+# a new arch of a name both directories hold goes where its arch is
+testDestinationDirsSameNameNewArch() {
+    local out
+
+    dirs_setup dir
+    build_package $NOARCH_DEST w 1-1
+    build_package $ARCH_DEST w 1-1 -a xtensa -f /w.xtensa
+    build_package $REPO w 2-1 -a $ARCH -f /w.$ARCH
+    out=$($DIRS_INSTALL -i w 2>&1)
+    assertEquals "install failed: $out" "0" "$?"
+    assertTrue "w-2-1 not in the arch directory: $out" "[ -f $ARCH_DEST/w-2-1.$ARCH.rpm ]"
+}
+
 # a noarch package in the arch directory is upgraded there, though both
 # directories hold noarch packages
 testDestinationDirsUpgradeStays() {
