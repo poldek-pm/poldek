@@ -5,7 +5,26 @@
 <varlistentry><term><option id="ref.cmdl.pmcmd">--pmcmd=FILE </option></term>
   <listitem>
    <para>
-      Use FILE as PM(rpm) binary
+      Use FILE as PM(rpm) binary, or with --destination as the command that updates the destination
+   </para>
+   <para>
+      With --destination (--dn) poldek runs FILE TSDIR instead of changing the destination itself.
+      TSDIR holds the packages to add and the manifest file, with the lines
+      dest INDEX-TYPE DIR (each directory of the destination the transaction changes),
+      macro NAME VALUE (the _macros of the [source] section of that directory, expanded),
+      op justdb (with --justdb), op test (with -tt: the command is to change nothing),
+      rm PACKAGE-FILE DIR and add PACKAGE-FILE DIR.
+      A destination of several directories (--dn of sources of one name) gets a package
+      in the directory of its older version, or in the only one with packages of its arch.
+      The command updates the destination, a remote one too, and its index; an exit code other
+      than 0 fails the transaction and TSDIR is left in place. pset-pm.sh, installed in poldek's
+      library directory, is a reference: it updates a local destination, or one known by URL
+      whose [source] section gives its directory as the _local_path macro, on the host of the
+      URL (or of the _remote_host macro) with ssh and scp, or on this machine for test://
+      and file:// URLs; it moves removed package files to the directory's .archive/.
+      Without the command -tt tells what would be done.
+      A remote destination is updated (as with --up) before the transaction.
+      The pm command of the configuration file is not used for a destination.
    </para>
   </listitem>
 </varlistentry>

@@ -95,7 +95,8 @@ LDADD_              = @INTLLIBS@
 
 vfscriptsdir = $(PKGLIBDIR)
 
-vfscripts_SCRIPTS = scripts/vfcompr scripts/vfsmb scripts/poldekuser-setup.sh
+vfscripts_SCRIPTS = scripts/vfcompr scripts/vfsmb scripts/poldekuser-setup.sh \
+		    scripts/pset-pm.sh
 
 EXTRA_DIST = \
 	     $(vfscripts_SCRIPTS) \

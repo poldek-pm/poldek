@@ -114,6 +114,7 @@ struct i3ctx {
     tn_hash           *skipped_reqs; /* left without a provider, by the
                                         whole command */
     tn_array          *icaps;       /* struct i3icap, the whole command's */
+    int                nforeign;    /* foreign requirements skipped */
 };
 
 /* a provider chosen at a question for a capability asked for (--caplookup) */
@@ -163,6 +164,10 @@ int i3_mark_namegroup(struct i3ctx *ictx,
 
 /* misc.c */
 int i3_pkgdb_match_req(struct i3ctx *ictx, const struct capreq *req);
+
+/* --ignore-foreign-deps: true if req is provided neither by the sources
+   nor by the destination, whatever the version */
+int i3_is_foreign_req(struct i3ctx *ictx, const struct capreq *req);
 
 int i3_is_pkg_installed(struct poldek_ts *ts, const struct pkg *pkg, int *cmprc,
                         struct pkg **dbpkgp);

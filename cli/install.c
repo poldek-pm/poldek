@@ -72,6 +72,7 @@ static int install(struct cmdctx *cmdctx);
 #define OPT_INST_PARSABLETS       (OPT_GID + 37)
 #define OPT_INST_CAPLOOKUP        (OPT_GID + 39)
 #define OPT_INST_NOSIGNATURE      (OPT_GID + 40)
+#define OPT_INST_IGNORE_FOREIGN   (OPT_GID + 41)
 
 static struct argp_option options[] = {
 {0, 'I', 0, 0, N_("Install, not upgrade packages"), OPT_GID },
@@ -101,6 +102,10 @@ N_("Install packages ignoring broken dependencies, conflicts, etc"), OPT_GID },
 
 {"nodeps", OPT_INST_NODEPS, 0, 0,
  N_("Install packages with broken dependencies"), OPT_GID },
+
+{"ignore-foreign-deps", OPT_INST_IGNORE_FOREIGN, 0, 0,
+ N_("With --destination, skip requirements no package of the sources "
+    "nor of the destination provides"), OPT_GID },
 
 {"nosignature", OPT_INST_NOSIGNATURE, 0, 0,
  N_("Don't verify package signatures"), OPT_GID },
@@ -384,6 +389,10 @@ error_t parse_opt(int key, char *arg, struct argp_state *state)
             ts->setop(ts, POLDEK_OP_NOSIGNATURE, 1);
             break;
 
+        case OPT_INST_IGNORE_FOREIGN:
+            ts->setop(ts, POLDEK_OP_IGNORE_FOREIGN_DEPS, 1);
+            break;
+
         case OPT_INST_NOASK:
             ts->setop(ts, POLDEK_OP_CONFIRM_INST, 0);
             ts->setop(ts, POLDEK_OP_EQPKG_ASKUSER, 0);
@@ -594,6 +603,10 @@ static int cmdl_run(struct poclidek_opgroup_rt *rt)
 
     //DBGF("%p->%p, %p->%p\n", rt->ts, rt->ts->hold_patterns,
     //     rt->ts->ctx->ts, rt->ts->ctx->ts->hold_patterns);
+
+    /* for the destination, as --pmcmd: the shell's commands get it too */
+    if (rt->ts->getop(rt->ts, POLDEK_OP_IGNORE_FOREIGN_DEPS))
+        poldek_configure(rt->ts->ctx, POLDEK_CONF_OPT, POLDEK_OP_IGNORE_FOREIGN_DEPS, 1);
 
     if (poldek_ts_get_type(rt->ts) != POLDEK_TS_INSTALL)
         return OPGROUP_RC_NIL;

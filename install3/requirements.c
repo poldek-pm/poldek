@@ -731,6 +731,12 @@ static int process_req(int indent, struct i3ctx *ictx,
         goto l_end;
     }
 
+    if (i3_is_foreign_req(ictx, req)) {
+        msgn_i(2, indent, "%s: foreign requirement %s skipped", pkg_id(pkg), strreq);
+        ictx->nforeign++;
+        goto l_end;
+    }
+
     /* unresolved req */
     if (capreq_is_rpmlib(req))
         errfmt = _("%s: req %s not found, upgrade rpm");

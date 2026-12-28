@@ -159,6 +159,7 @@ struct source *source_malloc(void)
     src->exclude_path = n_array_new(4, free, (tn_fn_cmp)strcmp);
     src->ign_patterns = n_array_new(4, free, (tn_fn_cmp)strcmp);
     src->hold_patterns = n_array_new(4, free, (tn_fn_cmp)strcmp);
+    src->macros = NULL;
     return src;
 }
 
@@ -204,6 +205,9 @@ struct source *source_clone(const struct source *src)
     n_array_free(nsrc->hold_patterns);
     nsrc->hold_patterns = n_ref(src->hold_patterns);
 
+    if (src->macros)
+        nsrc->macros = n_ref(src->macros);
+
     nsrc->subopt_flags = src->subopt_flags;
     return nsrc;
 }
@@ -236,6 +240,9 @@ void source_free(struct source *src)
 
     if (src->hold_patterns)
         n_array_free(src->hold_patterns);
+
+    if (src->macros)
+        n_hash_free(src->macros);
 
     memset(src, 0, sizeof(*src));
     free(src);
@@ -558,6 +565,35 @@ int get_conf_opt_list(const tn_hash *htcnf, const char *name,
     return i;
 }
 
+/* _name keys, not the __metadata ones */
+static tn_hash *get_conf_macros(const tn_hash *htcnf)
+{
+    tn_hash *macros = NULL;
+    const char *val;
+    tn_array *keys;
+    int i;
+
+    keys = n_hash_keys(htcnf);
+    for (i=0; i < n_array_size(keys); i++) {
+        const char *key = n_array_nth(keys, i);
+
+        if (key[0] != '_' || key[1] == '_')
+            continue;
+
+        val = poldek_conf_get(htcnf, key, NULL);
+        if (val == NULL)
+            continue;
+
+        if (macros == NULL)
+            macros = n_hash_new(8, free);
+
+        n_hash_replace(macros, key, n_strdup(val));
+    }
+    n_array_free(keys);
+
+    return macros;
+}
+
 struct source *source_new_htcnf(const tn_hash *htcnf)
 {
     char spec[PATH_MAX];
@@ -673,6 +709,7 @@ struct source *source_new_htcnf(const tn_hash *htcnf)
     get_conf_opt_list(htcnf, "exclude path", src->exclude_path);
     get_conf_opt_list(htcnf, "ignore", src->ign_patterns);
     get_conf_opt_list(htcnf, "hold", src->hold_patterns);
+    src->macros = get_conf_macros(htcnf);
     return src;
 }
 

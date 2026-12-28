@@ -1195,6 +1195,12 @@ int poldek_configure(struct poldek_ctx *ctx, int param, ...)
                 n_hash_replace(ctx->_cnf, "pm", n_strdup(vv));
             break;
 
+        case POLDEK_CONF_DESTINATION_CMD:
+            vv = va_arg(ap, void*);
+            if (vv)
+                n_hash_replace(ctx->_cnf, "destination command", n_strdup(vv));
+            break;
+
         /*
           XXX: log appenders are incomplete: a) there is no way to remove
                particular one; b) poldek_log_set_appender()
@@ -1632,13 +1638,13 @@ static int setup_pm(struct poldek_ctx *ctx)
 
             for (i=0; i < n_array_size(ctx->dest_sources); i++) {
                 struct source *dest = n_array_nth(ctx->dest_sources, i);
-                if (source_is_remote(dest) && 0) {
-                    logn(LOGERR, "%s: destination could not be remote",
-                         source_idstr(dest));
-                    continue;
-                }
                 pm_configure(ctx->pmctx, "source", dest);
             }
+
+            /* not "pm command" of the configuration, that one is rpm's */
+            if (n_hash_exists(ctx->_cnf, "destination command"))
+                pm_configure(ctx->pmctx, "command",
+                             n_hash_get(ctx->_cnf, "destination command"));
 
             if (ctx->ts->getop(ctx->ts, POLDEK_OP_AUTODIRDEP))
                 pm_configure(ctx->pmctx, "autodirdep", NULL);
