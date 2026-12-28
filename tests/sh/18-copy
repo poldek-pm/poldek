@@ -161,6 +161,16 @@ testDestinationForeignDepsVersion() {
     assertFalse "b copied" "[ -e $DESTINATION_REPO/b-1-1.noarch.rpm ]"
 }
 
+# the same with the provider of another version in the sources
+testDestinationForeignDepsVersionSource() {
+    build_package $REPO c -p "'libc = 1'"
+    build_package $REPO b -r "'libc >= 2'"
+
+    $POLDEK_INSTALL --ignore-foreign-deps -i b
+    assertTrue "unmet versioned requirement ignored" "[ $? -ne 0 ]"
+    assertFalse "b copied" "[ -e $DESTINATION_REPO/b-1-1.noarch.rpm ]"
+}
+
 # --pmcmd logs its TSDIR, copies of the manifest and of the TSDIR listing
 destination_command() {
     PMCMD="$ORIGREPO/pmcmd"
@@ -200,6 +210,28 @@ testDestinationCommandFails() {
     assertTrue "a failed command ended with exit code 0: $out" "[ $rc -ne 0 ]"
     assertTrue "no path of the transaction: $out" "echo '$out' | grep -qF 'transaction left in $tsdir'"
     assertTrue "$tsdir removed" "[ -f $tsdir/manifest ] && [ -e $tsdir/a-1-1.noarch.rpm ]"
+}
+
+# a command that cannot be run leaves the transaction too
+testDestinationCommandNotRunnable() {
+    local out rc tsdir
+
+    out=$($POLDEK_INSTALL --pmcmd $ORIGREPO/no-such-command -i a 2>&1)
+    rc=$?
+    assertTrue "a missing command ended with exit code 0: $out" "[ $rc -ne 0 ]"
+    tsdir=$(echo "$out" | sed -n 's/.*transaction left in //p')
+    assertTrue "no path of the transaction: $out" "[ -n '$tsdir' ]"
+    assertTrue "$tsdir removed" "[ -f '$tsdir/manifest' ]"
+}
+
+# --pmcmd NAME is looked up in PATH, as the installed pset-pm.sh is run
+testDestinationCommandInPath() {
+    local out
+
+    out=$(PATH=$PWD/../scripts:$PATH POLDEK="$PSET_PM_POLDEK" \
+          $POLDEK_INSTALL --pmcmd pset-pm.sh -i a 2>&1)
+    assertEquals "install failed: $out" "0" "$?"
+    assertTrue "a not copied: $out" "[ -f $DESTINATION_REPO/a-1-1.noarch.rpm ]"
 }
 
 testDestinationCommandJustdb() {
@@ -271,6 +303,11 @@ testRemoteDestination() {
     rc=$?
     assertTrue "a remote destination updated without --pmcmd: $out" "[ $rc -ne 0 ]"
     assertTrue "no hint: $out" "echo '$out' | grep -q -- '--pmcmd'"
+
+    # -tt changes nothing, so it tells what it would do
+    out=$($REMOTE_INSTALL -tt -u a 2>&1)
+    assertEquals "-tt failed: $out" "0" "$?"
+    assertTrue "no plan: $out" "echo '$out' | grep -q 'cp a-1-1.noarch.rpm test:'"
 
     destination_command
     $REMOTE_INSTALL --pmcmd $PMCMD -u a
@@ -350,6 +387,21 @@ testDestinationDirsAmbiguous() {
     assertTrue "m installed with noarch packages in both directories: $out" "[ $rc -ne 0 ]"
     assertTrue "no message: $out" "echo '$out' | grep -q 'm-1-1: no single destination directory'"
     assertFalse "m copied" "[ -e $NOARCH_DEST/m-1-1.noarch.rpm ] || [ -e $ARCH_DEST/m-1-1.noarch.rpm ]"
+}
+
+# a package whose name is in both directories (multilib) goes to the one
+# holding it in its arch
+testDestinationDirsSameName() {
+    local out
+
+    dirs_setup dir
+    build_package $ARCH_DEST w 1-1 -a $ARCH -f /w.$ARCH
+    build_package $NOARCH_DEST w 1-1 -a xtensa -f /w.xtensa
+    build_package $REPO w 2-1 -a $ARCH -f /w.$ARCH
+    out=$($DIRS_INSTALL -i w 2>&1)
+    assertEquals "install failed: $out" "0" "$?"
+    assertTrue "w-2-1 not in the arch directory: $out" "[ -f $ARCH_DEST/w-2-1.$ARCH.rpm ]"
+    assertTrue "w for xtensa removed" "[ -f $NOARCH_DEST/w-1-1.xtensa.rpm ]"
 }
 
 # a noarch package in the arch directory is upgraded there, though both
@@ -442,10 +494,13 @@ testRemoteDestinationPsetPmHost() {
     build_package $REPO b 1-1
     $POLDEK_NOCONF -s $DESTINATION_REPO --mkidx --mt pndir || fail "mkidx failed"
 
-    out=$(PATH=$bin:$PATH remote_pset_pm "_remote_host = example.com
+    # the remote poldek is not the local one
+    out=$(PATH=$bin:$PATH POLDEK_REMOTE="env REMOTE=1 $PSET_PM_POLDEK" \
+          remote_pset_pm "_remote_host = example.com
 _local_path = $DESTINATION_REPO
 " a b)
     assertEquals "upgrade failed: $out" "0" "$?"
+    assertTrue "not POLDEK_REMOTE on the host" "grep -e --mkidx $log | grep -q '^ssh example.com env REMOTE=1 '"
 
     assertEquals "files" "a-1-1.noarch.rpm b-1-1.noarch.rpm sh-1-1.noarch.rpm" \
                  "$(cd $DESTINATION_REPO && echo *.rpm)"

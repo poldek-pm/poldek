@@ -127,6 +127,20 @@ void pm_pset_destroy(void *pm_pset)
 }
 
 
+/* CMD, or a bare name found in PATH, as rpm's --pmcmd */
+static char *command_path(const char *cmd)
+{
+    char path[PATH_MAX];
+
+    if (*cmd == '/' || access(cmd, X_OK) == 0)
+        return n_strdup(cmd);
+
+    if (!vf_find_external_command(path, sizeof(path), cmd, NULL))
+        return n_strdup(cmd);   /* p_open() says it is not there */
+
+    return n_strdup(path);
+}
+
 int pm_pset_configure(void *pm_pset, const char *key, void *val)
 {
     struct pm_pset *pm = pm_pset;
@@ -144,7 +158,7 @@ int pm_pset_configure(void *pm_pset, const char *key, void *val)
     } else if (n_str_eq(key, "command")) {
         n_cfree(&pm->cmd);
         if (val)
-            pm->cmd = n_strdup(val);
+            pm->cmd = command_path(val);
     }
 
     return 1;
@@ -586,10 +600,14 @@ static int do_pkgtslink(struct pm_psetdb *db, const char *cachedir,
     return 1;
 }
 
-static int is_immutable(struct pm_pset *pm, const char *oplabel)
+static int is_immutable(struct pm_pset *pm, struct poldek_ts *ts,
+                        const char *oplabel)
 {
     char reason[64];
     int n = 0;
+
+    if (ts->getop(ts, POLDEK_OP_RPMTEST))   /* -tt changes nothing */
+        return 0;
 
     /* a remote destination is updated by the command */
     if ((pm->flags & IMMUTABLE_REMOTESRC) && pm->cmd == NULL)
@@ -634,8 +652,38 @@ static int has_arch(const struct pkgdir *dir, const char *arch)
     return 0;
 }
 
+/* the only directory holding one of pkgs (of arch, unless NULL); *n: how
+   many hold one */
+static struct pkgdir *dir_holding(struct pm_psetdb *db, const tn_array *pkgs,
+                                  const char *arch, int *n)
+{
+    struct pkgdir *dir = NULL;
+    int i, j;
+
+    *n = 0;
+    for (i=0; i < n_array_size(db->ps->pkgdirs); i++) {
+        struct pkgdir *d = n_array_nth(db->ps->pkgdirs, i);
+
+        for (j=0; j < n_array_size(pkgs); j++) {
+            struct pkg *p = n_array_nth(pkgs, j);
+
+            if (arch && n_str_ne(pkg_arch(p), arch))
+                continue;
+
+            if (n_array_bsearch(d->pkgs, p)) {
+                dir = d;
+                (*n)++;
+                break;
+            }
+        }
+    }
+
+    return *n == 1 ? dir : NULL;
+}
+
 /* the directory of the destination pkg goes to: the only one, the one
-   with a package of that name, or the only one with packages of its arch */
+   with a package of that name (and arch, if more have one), or the only
+   one with packages of its arch */
 static struct pkgdir *choose_pkgdir(struct pm_psetdb *db, const struct pkg *pkg)
 {
     struct pkgdir *dir = NULL;
@@ -646,17 +694,14 @@ static struct pkgdir *choose_pkgdir(struct pm_psetdb *db, const struct pkg *pkg)
         return n_array_nth(db->ps->pkgdirs, 0);
 
     pkgs = pkgset_search(db->ps, PS_SEARCH_NAME, pkg->name);
-    for (i=0; pkgs && i < n_array_size(pkgs); i++) {
-        struct pkgdir *d = pkgdir_of(db, n_array_nth(pkgs, i), NULL);
-
-        if (d && d != dir) {
-            dir = d;
-            n++;
-        }
+    if (pkgs) {
+        dir = dir_holding(db, pkgs, NULL, &n);
+        if (n > 1)
+            dir = dir_holding(db, pkgs, pkg_arch(pkg), &n);
+        n_array_free(pkgs);
     }
-    n_array_cfree(&pkgs);
 
-    if (n == 1)
+    if (dir)
         return dir;
 
     if (n == 0) {
@@ -686,7 +731,7 @@ int pm_pset_packages_install(struct pkgdb *pdb, const tn_array *pkgs,
     int i;
 
     n_assert(!ts->getop(ts, POLDEK_OP_TEST) || ts->getop(ts, POLDEK_OP_RPMTEST));
-    if (is_immutable(db->pm, "installation"))
+    if (is_immutable(db->pm, ts, "installation"))
         return 0;
 
     /* before the removal, it may take the package telling the directory */
@@ -742,7 +787,7 @@ int pm_pset_packages_uninstall(struct pkgdb *pdb, const tn_array *pkgs,
     struct pm_psetdb *db = pdb->dbh;
 
     n_assert(!ts->getop(ts, POLDEK_OP_TEST) || ts->getop(ts, POLDEK_OP_RPMTEST));
-    if (is_immutable(db->pm, "removal"))
+    if (is_immutable(db->pm, ts, "removal"))
         return 0;
 
     if (!remove_packages(db, pkgs))
@@ -878,23 +923,12 @@ static int write_manifest(struct pm_psetdb *db, struct poldek_ts *ts,
     return 1;
 }
 
-/* CMD TSDIR: TSDIR holds the packages to add and the manifest */
-static int run_command(struct pm_psetdb *db, struct poldek_ts *ts)
+/* CMD TSDIR; false if it could not be run or failed */
+static int exec_command(struct pm_psetdb *db)
 {
     struct p_open_st pst;
-    char path[PATH_MAX], *argv[3];
+    char *argv[3];
     int ec;
-
-    if (db->tsdir == NULL)      /* --justdb links no package */
-        db->tsdir = mktsdir(ts->cachedir);
-
-    if (db->tsdir == NULL)
-        return 0;
-
-    n_snprintf(path, sizeof(path), "%s/manifest", db->tsdir);
-    n_array_push(db->tsfiles, n_strdup(path));
-    if (!write_manifest(db, ts, path))
-        return 0;
 
     argv[0] = n_basenam(db->pm->cmd);
     argv[1] = db->tsdir;
@@ -920,12 +954,31 @@ static int run_command(struct pm_psetdb *db, struct poldek_ts *ts)
     }
     p_st_destroy(&pst);
 
-    if (ec != 0) {              /* keep tsdir for a look */
+    return ec == 0;
+}
+
+/* CMD TSDIR: TSDIR holds the packages to add and the manifest */
+static int run_command(struct pm_psetdb *db, struct poldek_ts *ts)
+{
+    char path[PATH_MAX];
+    int rc;
+
+    if (db->tsdir == NULL)      /* --justdb links no package */
+        db->tsdir = mktsdir(ts->cachedir);
+
+    if (db->tsdir == NULL)
+        return 0;
+
+    n_snprintf(path, sizeof(path), "%s/manifest", db->tsdir);
+    n_array_push(db->tsfiles, n_strdup(path));
+    rc = write_manifest(db, ts, path) && exec_command(db);
+
+    if (!rc) {                  /* keep tsdir for a look */
         logn(LOGERR, _("transaction left in %s"), db->tsdir);
         n_cfree(&db->tsdir);
     }
 
-    return ec == 0;
+    return rc;
 }
 
 static int save_pkgdirs(struct pm_psetdb *db, struct poldek_ts *ts)

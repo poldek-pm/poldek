@@ -39,9 +39,12 @@
 # that each directory is there and writable and the files to remove are
 # there, changing nothing.
 #
-# The manifest is read on descriptor 3: ssh and the like read stdin.
+# The manifest is read on descriptor 3: ssh and the like read stdin. Its
+# fields are separated by white space, unquoted: names and paths with white
+# space are not supported.
 #
-# POLDEK: the poldek to run (default: poldek)
+# POLDEK: the poldek to run here (default: poldek)
+# POLDEK_REMOTE: the poldek to run on a remote host (default: poldek)
 
 set -eu
 
@@ -53,6 +56,7 @@ fi
 tsdir=$(cd "$1" && pwd)
 manifest=$tsdir/manifest
 poldek=${POLDEK:-poldek}
+poldek_remote=${POLDEK_REMOTE:-poldek}
 
 # the value of macro NAME of destination directory DIR, empty if none
 macro() (
@@ -185,7 +189,7 @@ mkidx() (
     host=$1 ldir=$2 type=$3
     echo "${host:+$host:}$ldir: mkidx --mt $type"
     if [ -n "$host" ]; then
-        ssh "$host" "$poldek --noconf -s $(quote "$ldir") --mkidx --mt $type" < /dev/null
+        ssh "$host" "$poldek_remote --noconf -s $(quote "$ldir") --mkidx --mt $type" < /dev/null
     else
         $poldek --noconf -s "$ldir" --mkidx --mt "$type" < /dev/null
     fi
