@@ -214,6 +214,15 @@ and [filename]*-source.conf[/filename], file getters are declared in
     </description>
   </option>
 
+  <option name="log file" type="string" value="/var/log/poldek.log" env="yes">
+    <description>
+    Log program messages to this file, as [option]--log[/option] does.
+    [option]--log[/option] given on the command line takes precedence.
+    The file must be writable by the user poldek runs as
+    (see [option]runas[/option]).
+    </description>
+  </option>
+
   <option name="runas" type="string" default="" value="poldek">
     <description>
      Switch to ordinary user at startup when executed by root

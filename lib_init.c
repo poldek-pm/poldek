@@ -54,6 +54,7 @@ static int poldeklib_init_called = 0;
 #define CACHEDIR_SETUPDONE  (1 << 2)
 #define SOURCES_LOADED      (1 << 3)
 #define SETUP_DONE          (1 << 4)
+#define LOGFILE_SETUPDONE   (1 << 5)
 
 
 #ifdef VERSION_STATUS
@@ -963,6 +964,11 @@ int poldek_load_config(struct poldek_ctx *ctx, const char *path,
     poldek__ts_apply_config(ctx, ctx->ts);
 
     htcnf = poldek_conf_get_section(ctx->htconf, "global");
+
+    if ((ctx->_iflags & LOGFILE_SETUPDONE) == 0) /* --log takes precedence */
+        if ((vs = poldek_conf_get(htcnf, "log file", NULL)))
+            poldek_configure(ctx, POLDEK_CONF_LOGFILE, vs);
+
     register_vf_handlers(poldek_conf_get_sections(ctx->htconf, "fetcher"));
 
     if ((list = poldek_conf_get_multi(htcnf, "default_fetcher"))) {
@@ -1217,6 +1223,7 @@ int poldek_configure(struct poldek_ctx *ctx, int param, ...)
                                             fclose_void_callback,
                                             0,  NULL);
                 }
+                ctx->_iflags |= LOGFILE_SETUPDONE;
             }
 
             break;

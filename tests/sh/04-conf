@@ -651,6 +651,22 @@ EOF
         fail "no warning about the redundant include"
 }
 
+# "log file" names the file --log would name; --log on the command line
+# takes precedence
+testLogFile()
+{
+    printf '%s\n' "[global]" "log file = $TMPDIR/conf.log" > $TMPDIR/log.conf
+    poldek_u="$POLDEK --conf $TMPDIR/log.conf --cachedir $CACHEDIR --st dir -s $REPO -u no-such-package"
+
+    $poldek_u > /dev/null 2>&1
+    grep -qs 'no-such-package' $TMPDIR/conf.log || fail "message not in the configured log"
+
+    rm -f $TMPDIR/conf.log
+    $poldek_u --log=$TMPDIR/cmdl.log > /dev/null 2>&1
+    grep -qs 'no-such-package' $TMPDIR/cmdl.log || fail "message not in the log of --log"
+    [ ! -e $TMPDIR/conf.log ] || fail "--log given, but the configured log was written too"
+}
+
 # a log file that cannot be opened is reported on a line of its own
 # and the run goes on
 testLogFileOpenError()
