@@ -88,6 +88,8 @@ EXPORT struct source *source_set_compr(struct source *src, const char *type);
 EXPORT struct source *source_set_defaults(struct source *src);
 
 EXPORT int source_cmp(const struct source *s1, const struct source *s2);
+/* not an order: for n_array_uniq_ex() over sources sorted by path, type
+   and auto ones first; noauto sources are never equal */
 EXPORT int source_cmp_uniq(const struct source *s1, const struct source *s2);
 EXPORT int source_cmp_name(const struct source *s1, const struct source *s2);
 EXPORT int source_cmp_pri(const struct source *s1, const struct source *s2);
