@@ -88,6 +88,13 @@
    </para>
   </listitem>
 </varlistentry>
+<varlistentry><term><option id="ref.cmdl.ignore-foreign-deps">--ignore-foreign-deps </option></term>
+  <listitem>
+   <para>
+      With --destination, skip requirements no package of the sources nor of the destination provides
+   </para>
+  </listitem>
+</varlistentry>
 <varlistentry><term><option id="ref.cmdl.nosignature">--nosignature </option></term>
   <listitem>
    <para>

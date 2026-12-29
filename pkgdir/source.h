@@ -64,6 +64,8 @@ struct source {
     char      *signkey;         /* URL of the GPG key that packages from this
                                  source are signed with; to be imported
                                  to rpm's keyring */
+    tn_hash   *macros;          /* _macros of its [source] section, name =>
+                                   value; NULL if none */
 };
 
 EXPORT struct source *source_malloc(void);

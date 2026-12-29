@@ -647,6 +647,26 @@ int i3_pkgdb_match_req(struct i3ctx *ictx, const struct capreq *req)
                            iset_packages_by_recno(ictx->unset));
 }
 
+int i3_is_foreign_req(struct i3ctx *ictx, const struct capreq *req)
+{
+    struct poldek_ts *ts = ictx->ts;
+    struct capreq *anyver;
+
+    if (!ts->getop(ts, POLDEK_OP_IGNORE_FOREIGN_DEPS))
+        return 0;
+
+    if (!n_str_eq(pm_get_name(ts->pmctx), "pset"))
+        return 0;
+
+    capreq_new_name_a(capreq_name(req), anyver);
+
+    if (pkgset_find_match_packages(ictx->ps, NULL, anyver, NULL, 1))
+        return 0;
+
+    /* packages being removed count too */
+    return !pkgdb_match_req(ts->db, anyver, ictx->ma_flags, NULL);
+}
+
 struct pkg *i3_choose_equiv(struct poldek_ts *ts,
                             const struct pkg *pkg, const struct capreq *cap,
                             tn_array *pkgs, struct pkg *hint)

@@ -107,6 +107,7 @@ enum poldek_ts_opt {
                                  parseable form */
 
     POLDEK_OP_PROGRESS_NONE,  /* --noprogress */
+    POLDEK_OP_IGNORE_FOREIGN_DEPS, /* --ignore-foreign-deps (pset) */
 
     POLDEK_OP___MAXOP,
 };

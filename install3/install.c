@@ -307,6 +307,9 @@ static int install_packages(struct i3ctx *ictx)
 
     i3_return_zero_if_stoppped(ictx);
 
+    if (ictx->nforeign)
+        msgn(1, _("%d foreign requirements skipped"), ictx->nforeign);
+
     i3_report_set_conflicts(ictx);
     i3_report_db_conflicts(ictx);
     install_summary(ictx);

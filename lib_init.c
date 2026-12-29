@@ -1195,6 +1195,12 @@ int poldek_configure(struct poldek_ctx *ctx, int param, ...)
                 n_hash_replace(ctx->_cnf, "pm", n_strdup(vv));
             break;
 
+        case POLDEK_CONF_PMCMD:
+            vv = va_arg(ap, void*);
+            if (vv)
+                n_hash_replace(ctx->_cnf, "pmcmd", n_strdup(vv));
+            break;
+
         /*
           XXX: log appenders are incomplete: a) there is no way to remove
                particular one; b) poldek_log_set_appender()
@@ -1609,6 +1615,48 @@ static void __setup_multilib(struct poldek_ctx *ctx)
 }
 
 
+/* rpm's program CMD; the words after the first are rpm's options */
+static void setup_rpm_cmd(struct poldek_ctx *ctx, const char *cmd)
+{
+    const char **tl, **tl_save;
+
+    if (strchr(cmd, ' ') == NULL) {
+        pm_configure(ctx->pmctx, "pmcmd", (void*)cmd);
+        return;
+    }
+
+    tl = tl_save = n_str_tokl(cmd, " \t");
+    pm_configure(ctx->pmctx, "pmcmd", (void*)*tl);
+    for (tl++; *tl; tl++)
+        poldek_ts_configure(ctx->ts, POLDEK_CONF_RPMOPTS, *tl);
+    n_str_tokl_free(tl_save);
+}
+
+/* --pmcmd, or else "pm command" of the configuration; "sudo command" */
+static void setup_rpm_commands(struct poldek_ctx *ctx)
+{
+    tn_hash *htcnf = NULL;
+    const char *op = NULL;
+
+    if (ctx->htconf)
+        htcnf = poldek_conf_get_section(ctx->htconf, "global");
+
+    if (n_hash_exists(ctx->_cnf, "pmcmd"))
+        op = n_hash_get(ctx->_cnf, "pmcmd");
+    else if (htcnf)
+        op = poldek_conf_get(htcnf, "pm command", NULL);
+
+    if (op)
+        setup_rpm_cmd(ctx, op);
+
+    if (htcnf == NULL)
+        return;
+
+    op = poldek_conf_get(htcnf, "sudo command", NULL);
+    if (op)
+        pm_configure(ctx->pmctx, "sudocmd", (void*)op);
+}
+
 /*  */
 static int setup_pm(struct poldek_ctx *ctx)
 {
@@ -1632,13 +1680,12 @@ static int setup_pm(struct poldek_ctx *ctx)
 
             for (i=0; i < n_array_size(ctx->dest_sources); i++) {
                 struct source *dest = n_array_nth(ctx->dest_sources, i);
-                if (source_is_remote(dest) && 0) {
-                    logn(LOGERR, "%s: destination could not be remote",
-                         source_idstr(dest));
-                    continue;
-                }
                 pm_configure(ctx->pmctx, "source", dest);
             }
+
+            /* not "pm command" of the configuration, that one is rpm's */
+            if (n_hash_exists(ctx->_cnf, "pmcmd"))
+                pm_configure(ctx->pmctx, "pmcmd", n_hash_get(ctx->_cnf, "pmcmd"));
 
             if (ctx->ts->getop(ctx->ts, POLDEK_OP_AUTODIRDEP))
                 pm_configure(ctx->pmctx, "autodirdep", NULL);
@@ -1661,31 +1708,8 @@ static int setup_pm(struct poldek_ctx *ctx)
         return 0;
     }
 
-    if (ctx->htconf) {
-        const char *op;
-        tn_hash *htcnf;
-
-        htcnf = poldek_conf_get_section(ctx->htconf, "global");
-        if ((op = poldek_conf_get(htcnf, "pm command", NULL))) {
-            if (strchr(op, ' ') == NULL) { /* with options? */
-                pm_configure(ctx->pmctx, "pmcmd", (void*)op);
-
-            } else {
-                const char **tl, **tl_save;
-                tl = tl_save = n_str_tokl(op, " \t");
-                pm_configure(ctx->pmctx, "pmcmd", (void*)*tl);
-                tl++;
-                while (*tl) {
-                    poldek_ts_configure(ctx->ts, POLDEK_CONF_RPMOPTS, *tl);
-                    tl++;
-                }
-                n_str_tokl_free(tl_save);
-            }
-        }
-
-        if ((op = poldek_conf_get(htcnf, "sudo command", NULL)))
-            pm_configure(ctx->pmctx, "sudocmd", (void*)op);
-    }
+    if (strcmp(pm, "rpm") == 0)
+        setup_rpm_commands(ctx);
 
     return ctx->pmctx != NULL;
 }

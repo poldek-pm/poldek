@@ -946,6 +946,29 @@ EOF
     rpm_state_check "a" ""
 }
 
+# the words of "pm command" after the first are rpm's options; --pmcmd
+# takes its place
+testInstallPmCommand() {
+    skip_if_rpm_testing_off && return
+    local wrapper=$TMPDIR/rpm-wrapper calls=$TMPDIR/rpm-calls
+
+    build a 1-1
+    build b 1-1
+    printf '#!/bin/sh\necho "$@" >> %s\nexec %s "$@"\n' $calls "$(command -v rpm)" > $wrapper
+    chmod +x $wrapper
+    rm -f $calls
+
+    $POLDEK_INSTALL "-Opm_command=$wrapper --nosignature" -uv a
+    assertEquals "install failed" "0" "$?"
+    assertTrue "no rpm options of pm command" "grep -e --nosignature $calls"
+    rpm_state_check "a" ""
+
+    $POLDEK_INSTALL -Opm_command=/nonexistent/rpm --pmcmd $wrapper -uv b
+    assertEquals "install with --pmcmd failed" "0" "$?"
+    assertEquals "--pmcmd not run" "2" "$(wc -l < $calls)"
+    rpm_state_check "a b" ""
+}
+
 # a parent that ignores SIGCHLD, as a Perl daemon with $SIG{CHLD} = 'IGNORE',
 # passes it on to poldek; a failed rpm run still fails the install
 testInstallRpmFailureWithSigchldIgnored() {

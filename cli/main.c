@@ -91,7 +91,9 @@ static void argp_as_docbook(struct argp *argp);
 static struct argp_option common_options[] = {
 {0,0,0,0, N_("Miscellaneous options:"), OPT_GID },
 {"pm", OPT_PM, "PM", OPTION_HIDDEN, 0, OPT_GID },
-{"pmcmd", OPT_PMCMD, "FILE", 0, N_("Use FILE as PM(rpm) binary"), OPT_GID },
+{"pmcmd", OPT_PMCMD, "FILE", 0, N_("Use FILE as PM(rpm) binary, or with "
+                                    "--destination as the command that "
+                                    "updates the destination"), OPT_GID },
 {"sudocmd", OPT_SUDOCMD, "FILE", 0, N_("Use FILE as sudo binary"), OPT_GID },
 
 {"cachedir", OPT_CACHEDIR, "DIR", 0,
@@ -268,7 +270,7 @@ error_t parse_opt(int key, char *arg, struct argp_state *state)
             break;
 
         case OPT_PMCMD:
-            set_config_option(argsp, "pm command", arg);
+            poldek_configure(ctx, POLDEK_CONF_PMCMD, arg);
             break;
 
         case OPT_SUDOCMD:

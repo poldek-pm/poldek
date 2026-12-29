@@ -247,6 +247,7 @@ void i3ctx_init(struct i3ctx *ictx, struct poldek_ts *ts)
     ictx->skipped = 0;
     ictx->skipped_reqs = n_hash_new(8, NULL);
     ictx->icaps = n_array_new(2, (tn_fn_free)icap_free, NULL);
+    ictx->nforeign = 0;
 }
 
 void i3ctx_destroy(struct i3ctx *ictx)
