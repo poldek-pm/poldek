@@ -128,7 +128,8 @@ testListSourcesComprLegacyLine()
     echo "$out" | grep -qF 'compr=zst' || fail "compr=zst from a legacy source line not listed: $out"
 }
 
-# a path shared by sources that are not loaded is not a duplicate
+# a path shared by sources that are not loaded is not a duplicate,
+# but one of two auto ones is, also with a noauto one between them
 testDuplicatedSourcesNoauto()
 {
     echo "
@@ -154,13 +155,30 @@ name = d
 type = dir
 path = /nonexistent/x/
 auto = no
+
+[source]
+name = e
+type = dir
+path = /nonexistent/y/
+
+[source]
+name = f
+type = dir
+path = /nonexistent/y/
+auto = no
+
+[source]
+name = e
+type = dir
+path = /nonexistent/y/
 " > $TMPDIR/dup.conf
 
     out=$($POLDEK --conf $TMPDIR/dup.conf -l 2>&1) || fail "-l failed with exit $?: $out"
-    if echo "$out" | grep -qF 'duplicated'; then
-        fail "a duplicate reported: $out"
-    fi
-    for s in a b c d; do
+    n=$(echo "$out" | grep -c 'removed duplicated source')
+    assertEquals "only one e is a duplicate: $out" "1" "$n"
+    n=$(echo "$out" | grep -c '^e ')
+    assertEquals "one e listed: $out" "1" "$n"
+    for s in a b c d f; do
         echo "$out" | grep -qE "^$s " || fail "source $s not listed: $out"
     done
 
