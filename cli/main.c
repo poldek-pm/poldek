@@ -270,8 +270,7 @@ error_t parse_opt(int key, char *arg, struct argp_state *state)
             break;
 
         case OPT_PMCMD:
-            set_config_option(argsp, "pm command", arg);
-            poldek_configure(ctx, POLDEK_CONF_DESTINATION_CMD, arg);
+            poldek_configure(ctx, POLDEK_CONF_PMCMD, arg);
             break;
 
         case OPT_SUDOCMD:

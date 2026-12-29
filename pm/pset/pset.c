@@ -155,7 +155,7 @@ int pm_pset_configure(void *pm_pset, const char *key, void *val)
     } else if (n_str_eq(key, "autodirdep")) {
         pm->flags |= AUTODIRDEP;
 
-    } else if (n_str_eq(key, "command")) {
+    } else if (n_str_eq(key, "pmcmd")) {
         n_cfree(&pm->cmd);
         if (val)
             pm->cmd = command_path(val);

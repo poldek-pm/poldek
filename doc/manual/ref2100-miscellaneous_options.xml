@@ -8,6 +8,10 @@
       Use FILE as PM(rpm) binary, or with --destination as the command that updates the destination
    </para>
    <para>
+      For rpm it takes the place of the pm command of the configuration file, and as there the
+      words after the first one are options of rpm.
+   </para>
+   <para>
       With --destination (--dn) poldek runs FILE TSDIR instead of changing the destination itself.
       TSDIR holds the packages to add and the manifest file, with the lines
       dest INDEX-TYPE DIR (each directory of the destination the transaction changes),

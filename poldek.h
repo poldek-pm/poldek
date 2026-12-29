@@ -74,8 +74,11 @@ EXPORT struct poldek_ctx *poldek_link(struct poldek_ctx *ctx);
 #define POLDEK_ANSWER_SKIP   (-2)
 #define POLDEK_ANSWER_REDO   (-3)
 #define POLDEK_CONF_VFILEPROGRESS      27
-#define POLDEK_CONF_DESTINATION_CMD    28 /* applies the transaction to
-                                             the destination (pset) */
+#define POLDEK_CONF_PMCMD              28 /* the PM's program: rpm (words
+                                             after the first are rpm's
+                                             options, as of "pm command"),
+                                             or the command that applies the
+                                             transaction to a destination */
 
 EXPORT int poldek_configure(struct poldek_ctx *ctx, int param, ...);
 
