@@ -1,8 +1,6 @@
 name: snapshot
 
 on:
-  schedule:
-    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -26,6 +24,7 @@ jobs:
       - name: checkout
         uses: actions/checkout@v6
         with:
+          ref: master
           fetch-depth: 0   # make dist writes ChangeLog from git log
 
       - name: git safe dir
