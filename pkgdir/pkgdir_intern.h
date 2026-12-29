@@ -38,6 +38,7 @@ char *pkgdir__setup_pkgprefix(const char *path);
 void pkgdir__set_compr(struct pkgdir *pkgdir, const char *compr);
 int  pkgdir__uniq(struct pkgdir *pkgdir);
 void pkgdir__sort_for_uniq(tn_array *pkgs);
+void source__sort_for_uniq(tn_array *sources);
 
 char *pkgdir__make_idxpath(char *dpath, int dsize,
                      const char *path, const char *type, const char *compress);

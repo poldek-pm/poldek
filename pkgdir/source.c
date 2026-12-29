@@ -685,29 +685,55 @@ int source_cmp(const struct source *s1, const struct source *s2)
     return strcmp(s1->path, s2->path);
 }
 
-int source_cmp_uniq(const struct source *s1, const struct source *s2)
+static int cmp_path_type(const struct source *s1, const struct source *s2)
 {
-    register int rc;
+    int rc = source_cmp(s1, s2);
 
-    if ((rc = source_cmp(s1, s2)) == 0) {
-        const char *n1, *n2;
-        n1 = s1->type ? s1->type : "";
-        n2 = s2->type ? s2->type : "";
-        rc = strcmp(n1, n2);
-    }
-
-    if (rc == 0) {
-        logn(LOGWARN, _("removed duplicated source %s%s%s"),
-             (s2->flags & PKGSOURCE_NAMED) ? s2->name : "",
-             (s2->flags & PKGSOURCE_NAMED) ? " -- " : "",
-             s2->path);
-        if (s1->config_origin || s2->config_origin)
-            logn(LOGWARN, _("  defined at %s and %s"),
-                 s1->config_origin ? s1->config_origin : "(unknown)",
-                 s2->config_origin ? s2->config_origin : "(unknown)");
-    }
+    if (rc == 0)
+        rc = strcmp(s1->type ? s1->type : "", s2->type ? s2->type : "");
 
     return rc;
+}
+
+/* path and type, then auto ones first, the order source_cmp_uniq() needs */
+static int cmp_uniq_order(const struct source *s1, const struct source *s2)
+{
+    int rc = cmp_path_type(s1, s2);
+    int noauto1 = (s1->flags & PKGSOURCE_NOAUTO) != 0;
+    int noauto2 = (s2->flags & PKGSOURCE_NOAUTO) != 0;
+
+    if (rc == 0)
+        rc = noauto1 - noauto2;
+
+    return rc;
+}
+
+void source__sort_for_uniq(tn_array *sources)
+{
+    n_array_sort_ex(sources, (tn_fn_cmp)cmp_uniq_order);
+}
+
+int source_cmp_uniq(const struct source *s1, const struct source *s2)
+{
+    int rc = cmp_path_type(s1, s2);
+
+    if (rc != 0)
+        return rc;
+
+    /* not loaded unless selected by name, so not a duplicate */
+    if ((s1->flags | s2->flags) & PKGSOURCE_NOAUTO)
+        return 1;
+
+    logn(LOGWARN, _("removed duplicated source %s%s%s"),
+         (s2->flags & PKGSOURCE_NAMED) ? s2->name : "",
+         (s2->flags & PKGSOURCE_NAMED) ? " -- " : "",
+         s2->path);
+    if (s1->config_origin || s2->config_origin)
+        logn(LOGWARN, _("  defined at %s and %s"),
+             s1->config_origin ? s1->config_origin : "(unknown)",
+             s2->config_origin ? s2->config_origin : "(unknown)");
+
+    return 0;
 }
 
 int source_cmp_pri(const struct source *s1, const struct source *s2)

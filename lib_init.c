@@ -256,7 +256,7 @@ int prepare_sources(struct poldek_ctx *ctx,
     }
 
     n_array_free(srcs_path);
-    n_array_sort(sources);
+    source__sort_for_uniq(sources);
     n_array_uniq_ex(sources, (tn_fn_cmp)source_cmp_uniq);
 
     sources_score(sources);

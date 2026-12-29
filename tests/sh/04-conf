@@ -128,6 +128,49 @@ testListSourcesComprLegacyLine()
     echo "$out" | grep -qF 'compr=zst' || fail "compr=zst from a legacy source line not listed: $out"
 }
 
+# a path shared by sources that are not loaded is not a duplicate
+testDuplicatedSourcesNoauto()
+{
+    echo "
+[source]
+name = a
+type = dir
+path = /nonexistent/noarch/
+auto = no
+
+[source]
+name = b
+type = dir
+path = /nonexistent/noarch/
+auto = no
+
+[source]
+name = c
+type = dir
+path = /nonexistent/x/
+
+[source]
+name = d
+type = dir
+path = /nonexistent/x/
+auto = no
+" > $TMPDIR/dup.conf
+
+    out=$($POLDEK --conf $TMPDIR/dup.conf -l 2>&1) || fail "-l failed with exit $?: $out"
+    if echo "$out" | grep -qF 'duplicated'; then
+        fail "a duplicate reported: $out"
+    fi
+    for s in a b c d; do
+        echo "$out" | grep -qE "^$s " || fail "source $s not listed: $out"
+    done
+
+    out=$($POLDEK --conf $TMPDIR/dup.conf -n a -n b -l 2>&1) || fail "-l -n failed with exit $?: $out"
+    echo "$out" | grep -qF 'removed duplicated source b' || fail "no duplicate of a and b reported: $out"
+    if echo "$out" | grep -qE '^b '; then
+        fail "the duplicate b listed: $out"
+    fi
+}
+
 testConfAsRoot()
 {
     if command -v ldd >/dev/null; then
