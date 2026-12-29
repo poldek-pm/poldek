@@ -651,4 +651,16 @@ EOF
         fail "no warning about the redundant include"
 }
 
+# a log file that cannot be opened is reported on a line of its own
+# and the run goes on
+testLogFileOpenError()
+{
+    log=$TMPDIR/no-such-dir/poldek.log
+
+    out=$(env LC_ALL=C $POLDEK --noconf --log=$log -s /nonexistent/repo/ --st dir -l 2>&1) ||
+        fail "-l failed with exit $?: $out"
+    echo "$out" | grep -qxF "error: $log: open failed: No such file or directory" ||
+        fail "no line of the open error: $out"
+}
+
 . ./sh/lib/shunit2

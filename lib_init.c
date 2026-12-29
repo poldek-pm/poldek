@@ -1210,7 +1210,7 @@ int poldek_configure(struct poldek_ctx *ctx, int param, ...)
             if ((vs = va_arg(ap, char*))) {
                 FILE *stream = fopen(vs, "a");
                 if (stream == NULL) {
-                    log(LOGERR, "%s: open failed: %m", vs);
+                    logn(LOGERR, "%s: open failed: %m", vs);
                     rc = 0;
                 } else {
                     poldek_log_add_appender("_FILE", stream,
