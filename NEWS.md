@@ -1,3 +1,21 @@
+## 0.47 (TBD)
+### Changes
+* Installation to a `pset` destination improvements ([#214](https://github.com/poldek-pm/poldek/pull/214))
+  - `--pmcmd CMD` hands the transaction to `CMD` (e.g. the installed `pset-pm.sh`), so a destination may be remote
+  - destination may consist of several sources (e.g. `x86_64` and `noarch`), a package goes to the one that holds its name or its arch; basically something like `poldek -s th-test --dn th -uv foo` works (with help of `--pmcmd`)
+  - `--ignore-foreign-deps` skips requirements that no package of the sources or of the destination provides, what helps to manage "non-distro" repos.
+* Reduced memory consumption (about 12% with the PLD th repositories) ([#212](https://github.com/poldek-pm/poldek/pull/212), [#213](https://github.com/poldek-pm/poldek/pull/213))
+* Sources with `auto = no` sharing a path are no longer reported as duplicates and dropped when not selected; of an auto and a noauto source of one path the auto one is kept ([#215](https://github.com/poldek-pm/poldek/pull/215))
+* new config option `log file` in `[global]`; `--log` on the command line takes precedence ([#216](https://github.com/poldek-pm/poldek/pull/216))
+
+### Bug fixes
+* Fix: conflicts between the packages to install are all checked, and a provider or a newer version of an installed package that conflicts with one of them is not chosen (@arekm [#211](https://github.com/poldek-pm/poldek/pull/211))
+* Fix: `-tt` with a destination prepares the transaction and changes nothing; a remote destination is refreshed before it is loaded, so a second run no longer plans the same upgrade again ([#214](https://github.com/poldek-pm/poldek/pull/214))
+
+### Build, tests and internal changes
+* CI: the release no longer fails on an annotated tag, and its tarball is configured with `--sysconfdir=/etc` ([#209](https://github.com/poldek-pm/poldek/pull/209))
+* Tests: `13-cli` and `20-repo` no longer read `/etc/poldek` ([#210](https://github.com/poldek-pm/poldek/pull/210))
+
 ## 0.46 (2026/11/27)
 ### Changes
 * New `repo` command: `repo add URL`, `repo ls` and `repo del NAME` (its URL, or the beginning of its last part or of a source name: `repo del foo` for `https://example.com/foo-bar.repo`) manage repositories kept in `repos.d` ([#145](https://github.com/poldek-pm/poldek/pull/145), [#206](https://github.com/poldek-pm/poldek/pull/206))
