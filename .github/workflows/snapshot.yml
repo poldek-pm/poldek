@@ -19,7 +19,7 @@ jobs:
       LC_ALL: C
       TERM: xterm
       POLDEK_TEST_RPM_CACHE: /var/cache/poldek-test-rpm-cache
-      SNAPSHOT_DAYS: 14
+      SNAPSHOT_KEEP: 30
     steps:
       - name: checkout
         uses: actions/checkout@v6
@@ -119,17 +119,18 @@ jobs:
           prerelease: true
           make_latest: false
 
-      # the new snapshot is never older than SNAPSHOT_DAYS, so one always stays
+      # keep the newest SNAPSHOT_KEEP snapshots and delete the rest
       - name: delete old snapshots
         if: steps.head.outputs.new == 'yes'
         uses: actions/github-script@v8
         with:
           script: |
-            const cutoff = Date.now() - process.env.SNAPSHOT_DAYS * 24 * 3600 * 1000;
+            const keep = Number(process.env.SNAPSHOT_KEEP);
             const releases = await github.paginate(github.rest.repos.listReleases, context.repo);
-            for (const r of releases) {
-              if (!r.tag_name.startsWith('snapshot-') || Date.parse(r.created_at) >= cutoff)
-                continue;
+            const snapshots = releases
+              .filter((r) => r.tag_name.startsWith('snapshot-'))
+              .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+            for (const r of snapshots.slice(keep)) {
               core.info(`deleting ${r.tag_name}`);
               await github.rest.repos.deleteRelease({ ...context.repo, release_id: r.id });
               await github.rest.git.deleteRef({ ...context.repo, ref: `tags/${r.tag_name}` });
