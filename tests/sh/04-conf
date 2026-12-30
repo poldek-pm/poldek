@@ -665,6 +665,10 @@ testLogFile()
     $poldek_u --log=$TMPDIR/cmdl.log > /dev/null 2>&1
     grep -qs 'no-such-package' $TMPDIR/cmdl.log || fail "message not in the log of --log"
     [ ! -e $TMPDIR/conf.log ] || fail "--log given, but the configured log was written too"
+
+    rm -f $TMPDIR/conf.log
+    $poldek_u --noconf > /dev/null 2>&1
+    [ ! -e $TMPDIR/conf.log ] || fail "--noconf wrote the configured log"
 }
 
 # a log file that cannot be opened is reported on a line of its own
@@ -677,6 +681,13 @@ testLogFileOpenError()
         fail "-l failed with exit $?: $out"
     echo "$out" | grep -qxF "error: $log: open failed: No such file or directory" ||
         fail "no line of the open error: $out"
+
+    printf '%s\n' "[global]" "log file = $log" > $TMPDIR/log-error.conf
+    out=$(env LC_ALL=C $POLDEK --conf $TMPDIR/log-error.conf --cachedir $CACHEDIR \
+        -s /nonexistent/repo/ --st dir -l 2>&1) ||
+        fail "configured log file: -l failed with exit $?: $out"
+    echo "$out" | grep -qxF "error: $log: open failed: No such file or directory" ||
+        fail "no line of the configured log open error: $out"
 }
 
 . ./sh/lib/shunit2
