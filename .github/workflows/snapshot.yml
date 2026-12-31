@@ -78,7 +78,7 @@ jobs:
             exit 1
           fi
           BASENAME="${ARCHIVE%.tar.xz}"
-          # poldek-0.46.0-snap20261127.SHA -> snapshot-0.46.0-20261127.SHA,
+          # poldek-0.46.0-snap202611271530 -> snapshot-0.46.0-202611271530,
           # as make snapshot names it
           VERSION=$(echo "${BASENAME#poldek-}" | sed 's/-snap.*//')
           ID=${BASENAME##*-snap}
@@ -107,6 +107,29 @@ jobs:
           path: /tmp/dist-test/${{ steps.dist.outputs.basename }}/tests/sh-tests.log
           retention-days: 7
 
+      - name: release base
+        if: steps.head.outputs.new == 'yes'
+        id: base
+        run: echo "tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*')" >> "$GITHUB_OUTPUT"
+
+      # since the last full release, not since the previous snapshot
+      - name: release notes
+        if: steps.head.outputs.new == 'yes'
+        uses: actions/github-script@v8
+        env:
+          TAG: ${{ steps.dist.outputs.tag }}
+          SHA: ${{ steps.head.outputs.sha }}
+          BASE: ${{ steps.base.outputs.tag }}
+        with:
+          script: |
+            const { data } = await github.rest.repos.generateReleaseNotes({
+              ...context.repo,
+              tag_name: process.env.TAG,
+              target_commitish: process.env.SHA,
+              previous_tag_name: process.env.BASE,
+            });
+            require('fs').writeFileSync('/tmp/release-notes.md', data.body);
+
       - name: create release
         if: steps.head.outputs.new == 'yes'
         uses: softprops/action-gh-release@v2
@@ -115,7 +138,7 @@ jobs:
           target_commitish: ${{ steps.head.outputs.sha }}
           name: ${{ steps.dist.outputs.title }}
           files: ${{ steps.dist.outputs.archive }}
-          generate_release_notes: true
+          body_path: /tmp/release-notes.md
           prerelease: true
           make_latest: false
 

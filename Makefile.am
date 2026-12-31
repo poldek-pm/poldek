@@ -146,7 +146,9 @@ lint-full:
 # a snapshot of HEAD, published as a GitHub prerelease
 SNAPSHOT_REPO = poldek-pm/poldek
 SNAPSHOT_REMOTE = origin
-snapshot_id = `git log -1 --date=format:%Y%m%d --format=%cd`.`git rev-parse --short HEAD`
+snapshot_id = `TZ=UTC git log -1 --date=format-local:%Y%m%d%H%M --format=%cd`
+# release notes run from the last full release
+snapshot_base = `git describe --tags --abbrev=0 --match 'v[0-9]*'`
 
 .PHONY: snapshot snapshot-tarball
 snapshot-tarball:
@@ -173,7 +175,8 @@ snapshot:
 	$(MAKE) snapshot-tarball
 	@id=$(snapshot_id); name=$(PACKAGE)-$(VERSION)-snap$$id; sha=`git rev-parse HEAD`; \
 	gh release create --repo $(SNAPSHOT_REPO) --prerelease --target $$sha \
-		--title "$(PACKAGE) $(VERSION) snapshot $$id" --generate-notes \
+		--title "$(PACKAGE) $(VERSION) snapshot $$id" \
+		--generate-notes --notes-start-tag $(snapshot_base) \
 		snapshot-$(VERSION)-$$id $$name.tar.xz
 
 dist-hook:
